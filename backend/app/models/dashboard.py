@@ -16,9 +16,11 @@ class DashboardSummary(BaseModel):
     total_readings: int
     completed_today: int
     pending_readings: int
+    review_readings: int = 0
     anomalies: int
     pending_lcr: int
     offline_pending: int
+    sync_failed: int = 0
 
 
 class DashboardTrend(BaseModel):

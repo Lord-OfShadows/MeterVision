@@ -8,14 +8,13 @@ from app.models.enums import UserRole
 
 class LoginRequest(BaseModel):
     email: EmailStr
-    password: str
+    password: str = Field(..., min_length=1, max_length=256)
 
 
 class LoginData(BaseModel):
     access_token: str
     refresh_token: str
     token_type: str = "bearer"
-
     user_id: str
     name: str
     email: EmailStr
@@ -32,8 +31,11 @@ class CurrentUser(BaseModel):
 class RegisterUserRequest(BaseModel):
     name: str = Field(..., min_length=2, max_length=100)
     email: EmailStr
-    password: str = Field(..., min_length=8)
-    role: UserRole
+    # bcrypt only uses the first 72 bytes; reject longer input explicitly.
+    password: str = Field(..., min_length=8, max_length=72)
+    # Only honoured when an admin calls /auth/register. Public
+    # self-registration (if enabled) always creates a field officer.
+    role: UserRole = UserRole.OFFICER
 
 
 class RegisterUserData(BaseModel):
@@ -45,8 +47,8 @@ class RegisterUserData(BaseModel):
 
 
 class UpdateProfileRequest(BaseModel):
-    name: Optional[str] = Field(default=None, min_length=2)
-    phone_number: Optional[str] = None
+    name: Optional[str] = Field(default=None, min_length=2, max_length=100)
+    phone_number: Optional[str] = Field(default=None, max_length=20)
 
 
 class UserProfile(BaseModel):
@@ -60,7 +62,8 @@ class UserProfile(BaseModel):
 
 
 class ChangePasswordRequest(BaseModel):
-    new_password: str = Field(..., min_length=8)
+    current_password: str = Field(..., min_length=1, max_length=256)
+    new_password: str = Field(..., min_length=8, max_length=72)
 
 
 class ForgotPasswordRequest(BaseModel):
@@ -68,8 +71,8 @@ class ForgotPasswordRequest(BaseModel):
 
 
 class ResetPasswordRequest(BaseModel):
-    access_token: str
-    new_password: str = Field(..., min_length=8)
+    token: str = Field(..., min_length=20, max_length=256)
+    new_password: str = Field(..., min_length=8, max_length=72)
 
 
 class RefreshSessionRequest(BaseModel):

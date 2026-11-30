@@ -1,192 +1,90 @@
 """
 app/routers/sync.py
+
+  POST /sync/                        officer (assigned consumer)
+  POST /sync/bulk                    officer - per-item results, not one transaction
+  GET  /sync/pending                 admin, lcr (all) / officer (own)
+  POST /sync/retry-failed            admin
+  POST /sync/mark-synced/{sync_id}   admin
+  POST /sync/mark-failed/{sync_id}   admin
 """
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Header, Query, Response
+from supabase import Client
 
 from app.core.deps import get_supabase
-from app.core.security import get_current_user
-
-from app.models.sync import (
-    SyncRequest,
-    BulkSyncRequest,
-    SyncQueueResponse,
-)
-
+from app.core.pagination import PageParams, page_params, set_page_headers
+from app.core.security import OFFICER, require_admin, require_any_role, require_role
+from app.models.sync import BulkSyncRequest, SyncQueueResponse, SyncRequest
 from app.services.sync_service import SyncService
 
-
-router = APIRouter(
-    prefix="/sync",
-    tags=["Sync"],
-)
+router = APIRouter(prefix="/sync", tags=["Sync"])
 
 
-
-def get_sync_service():
-
-    db = get_supabase()
-
+def get_sync_service(db: Client = Depends(get_supabase)) -> SyncService:
     return SyncService(db)
 
 
+def _device(query_device: str | None, header_device: str | None) -> str | None:
+    value = query_device or header_device
+    return value[:100] if value else None
 
-# =========================================================
-# Sync one offline reading
-# =========================================================
 
-@router.post(
-    "/",
-    response_model=SyncQueueResponse,
-)
+@router.post("/", response_model=SyncQueueResponse)
 def sync_reading(
-
     request: SyncRequest,
-
-    device_id: str | None = None,
-
-    current_user: dict = Depends(
-        get_current_user
-    ),
-
+    device_id: str | None = Query(None, max_length=100),
+    x_device_id: str | None = Header(None, max_length=100),
+    current_user: dict = Depends(require_role(OFFICER)),
+    service: SyncService = Depends(get_sync_service),
 ):
-
-    service = get_sync_service()
-
-
-    return service.sync_reading(
-        request=request,
-        officer_id=current_user["sub"],
-        device_id=device_id,
-    )
+    return service.sync_reading(request, current_user, _device(device_id, x_device_id))
 
 
-
-# =========================================================
-# Bulk sync
-# =========================================================
-
-@router.post(
-    "/bulk",
-    response_model=list[SyncQueueResponse],
-)
+@router.post("/bulk", response_model=list[SyncQueueResponse])
 def bulk_sync(
-
     request: BulkSyncRequest,
-
-    device_id: str | None = None,
-
-    current_user: dict = Depends(
-        get_current_user
-    ),
-
+    device_id: str | None = Query(None, max_length=100),
+    x_device_id: str | None = Header(None, max_length=100),
+    current_user: dict = Depends(require_role(OFFICER)),
+    service: SyncService = Depends(get_sync_service),
 ):
-
-    service = get_sync_service()
-
-
-    return service.bulk_sync(
-        request=request,
-        officer_id=current_user["sub"],
-        device_id=device_id,
-    )
+    return service.bulk_sync(request, current_user, _device(device_id, x_device_id))
 
 
-
-# =========================================================
-# Pending sync queue
-# =========================================================
-
-@router.get(
-    "/pending",
-    response_model=list[SyncQueueResponse],
-)
+@router.get("/pending", response_model=list[SyncQueueResponse])
 def pending_sync(
-
-    current_user: dict = Depends(
-        get_current_user
-    ),
-
+    response: Response,
+    paging: PageParams = Depends(page_params),
+    current_user: dict = Depends(require_any_role),
+    service: SyncService = Depends(get_sync_service),
 ):
-
-    service = get_sync_service()
-
-
-    return service.get_pending_sync()
+    rows, total = service.get_pending_sync(current_user, paging.start, paging.end)
+    set_page_headers(response, paging, total)
+    return rows
 
 
-
-# =========================================================
-# Retry failed sync
-# =========================================================
-
-@router.post(
-    "/retry-failed",
-    response_model=list[SyncQueueResponse],
-)
+@router.post("/retry-failed", response_model=list[SyncQueueResponse])
 def retry_failed_sync(
-
-    current_user: dict = Depends(
-        get_current_user
-    ),
-
+    current_user: dict = Depends(require_admin),
+    service: SyncService = Depends(get_sync_service),
 ):
-
-    service = get_sync_service()
-
-
-    return service.retry_failed_sync()
+    return service.retry_failed_sync(current_user)
 
 
-
-# =========================================================
-# Mark sync successful
-# =========================================================
-
-@router.post(
-    "/mark-synced/{sync_id}",
-    response_model=SyncQueueResponse,
-)
+@router.post("/mark-synced/{sync_id}", response_model=SyncQueueResponse)
 def mark_synced(
-
     sync_id: str,
-
-    current_user: dict = Depends(
-        get_current_user
-    ),
-
+    current_user: dict = Depends(require_admin),
+    service: SyncService = Depends(get_sync_service),
 ):
-
-    service = get_sync_service()
-
-
-    return service.mark_synced(
-        sync_id
-    )
+    return service.mark_synced(sync_id, current_user["id"])
 
 
-
-# =========================================================
-# Mark sync failed
-# =========================================================
-
-@router.post(
-    "/mark-failed/{sync_id}",
-    response_model=SyncQueueResponse,
-)
+@router.post("/mark-failed/{sync_id}", response_model=SyncQueueResponse)
 def mark_failed(
-
     sync_id: str,
-
-    current_user: dict = Depends(
-        get_current_user
-    ),
-
+    current_user: dict = Depends(require_admin),
+    service: SyncService = Depends(get_sync_service),
 ):
-
-    service = get_sync_service()
-
-
-    return service.mark_failed(
-        sync_id
-    )
+    return service.mark_failed(sync_id, current_user["id"])

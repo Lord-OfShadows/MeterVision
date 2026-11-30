@@ -1,109 +1,61 @@
-from fastapi import APIRouter, Depends
+"""
+app/routers/notifications.py  (every authenticated user, own rows only)
 
+Static paths (/read-all, /unread-count) are registered BEFORE the dynamic
+/{notification_id} route; otherwise "read-all" would be captured as a
+notification id (that was the cause of the earlier 422).
+"""
+
+from fastapi import APIRouter, Depends, Response
 from supabase import Client
 
 from app.core.deps import get_supabase
+from app.core.pagination import PageParams, page_params, set_page_headers
 from app.core.security import get_current_user
+from app.models.notification import NotificationResponse, NotificationUpdate, UnreadCountResponse
+from app.services.notification_service import NotificationService
 
-from app.models.notification import (
-    NotificationUpdate,
-    NotificationResponse,
-)
-
-from app.services.notification_service import (
-    NotificationService,
-)
+router = APIRouter(prefix="/notifications", tags=["Notifications"])
 
 
-
-router = APIRouter(
-    prefix="/notifications",
-    tags=["Notifications"],
-)
-
-
-
-def get_notification_service(
-    db: Client = Depends(get_supabase),
-):
-
+def get_notification_service(db: Client = Depends(get_supabase)) -> NotificationService:
     return NotificationService(db)
 
 
-
-# =========================================================
-# GET
-# =========================================================
-
-@router.get(
-    "/",
-    response_model=list[NotificationResponse],
-)
+@router.get("/", response_model=list[NotificationResponse])
 def get_notifications(
-
-    current_user: dict = Depends(
-        get_current_user
-    ),
-
-    service: NotificationService = Depends(
-        get_notification_service
-    ),
+    response: Response,
+    unread_only: bool = False,
+    paging: PageParams = Depends(page_params),
+    current_user: dict = Depends(get_current_user),
+    service: NotificationService = Depends(get_notification_service),
 ):
-
-    return service.get_notifications(
-        current_user["sub"]
-    )
-
+    rows, total = service.get_notifications(current_user["id"], paging.start, paging.end, unread_only)
+    set_page_headers(response, paging, total)
+    return rows
 
 
-# =========================================================
-# MARK ONE READ
-# =========================================================
-
-@router.put(
-    "/{notification_id}",
-    response_model=NotificationResponse,
-)
-def mark_read(
-
-    notification_id: str,
-
-    request: NotificationUpdate,
-
-    current_user: dict = Depends(
-        get_current_user
-    ),
-
-    service: NotificationService = Depends(
-        get_notification_service
-    ),
+@router.get("/unread-count", response_model=UnreadCountResponse)
+def unread_count(
+    current_user: dict = Depends(get_current_user),
+    service: NotificationService = Depends(get_notification_service),
 ):
-
-    return service.mark_as_read(
-        notification_id,
-        request,
-    )
+    return UnreadCountResponse(unread=service.unread_count(current_user["id"]))
 
 
-
-# =========================================================
-# MARK ALL READ
-# =========================================================
-
-@router.put(
-    "/read-all",
-)
+@router.put("/read-all")
 def mark_all_read(
-
-    current_user: dict = Depends(
-        get_current_user
-    ),
-
-    service: NotificationService = Depends(
-        get_notification_service
-    ),
+    current_user: dict = Depends(get_current_user),
+    service: NotificationService = Depends(get_notification_service),
 ):
+    return service.mark_all_read(current_user["id"])
 
-    return service.mark_all_read(
-        current_user["sub"]
-    )
+
+@router.put("/{notification_id}", response_model=NotificationResponse)
+def mark_read(
+    notification_id: str,
+    request: NotificationUpdate | None = None,
+    current_user: dict = Depends(get_current_user),
+    service: NotificationService = Depends(get_notification_service),
+):
+    return service.mark_as_read(current_user["id"], notification_id, request or NotificationUpdate())

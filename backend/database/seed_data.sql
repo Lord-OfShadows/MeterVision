@@ -315,7 +315,7 @@ VALUES
     'https://example.com/meter-images/reading-001.jpg',
     245.70,
     'ok',
-    'Image Okay Digital Meter'
+    'Image OK — Digital Meter'
 ),
 
 (
@@ -324,7 +324,7 @@ VALUES
     'https://example.com/meter-images/reading-002.jpg',
     82.40,
     'blur',
-    'Blur Image Digital Meter'
+    'Blur Image — Digital Meter'
 ),
 
 (
@@ -333,7 +333,7 @@ VALUES
     'https://example.com/meter-images/reading-003.jpg',
     198.20,
     'ok',
-    'Image Okay Electro Mechanical Meter'
+    'Image OK — Electro Mechanical Meter'
 ),
 
 (
@@ -342,7 +342,7 @@ VALUES
     'https://example.com/meter-images/reading-004.jpg',
     64.10,
     'reflection',
-    'Reflection Digital Meter'
+    'Reflection — Digital Meter'
 );
 
 

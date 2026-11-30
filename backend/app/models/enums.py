@@ -194,3 +194,20 @@ class NotificationType(str, Enum):
     LCR = "lcr"
     SYNC = "sync"
     SYSTEM = "system"
+
+def coerce_classification(value):
+    """Return a valid AIClassification value or None.
+
+    Older rows (and the original seed data) contain labels such as
+    "Image Okay Digital Meter" that are not part of the taxonomy. They are
+    reported as None instead of crashing the whole response.
+    """
+    if value is None:
+        return None
+    try:
+        return AIClassification(value).value
+    except ValueError:
+        import logging
+
+        logging.getLogger(__name__).warning("data.unknown_classification_label", extra={"label": str(value)[:80]})
+        return None

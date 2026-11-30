@@ -1,25 +1,16 @@
+from functools import lru_cache
+
 from supabase import Client, create_client
 
 from app.core.config import settings
 
 
+@lru_cache(maxsize=1)
 def create_supabase_client() -> Client:
-    """
-    Creates a singleton Supabase client.
-    """
-
-    return create_client(
-        settings.SUPABASE_URL,
-        settings.SUPABASE_SERVICE_KEY
-    )
-
-
-supabase: Client = create_supabase_client()
+    """Process-wide Supabase client (service-role key), created on first use."""
+    return create_client(settings.SUPABASE_URL, settings.SUPABASE_SERVICE_KEY)
 
 
 def get_supabase() -> Client:
-    """
-    FastAPI dependency.
-    """
-
-    return supabase
+    """FastAPI dependency (overridden with a fake in tests)."""
+    return create_supabase_client()

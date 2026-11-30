@@ -13,7 +13,7 @@ import re
 
 import cv2
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageOps
 
 WATERMARK_BAND_FRACTION = 0.16  # bottom slice of the image the banner lives in
 
@@ -47,19 +47,30 @@ MIN_SERIAL_CONFIDENCE = 0.40
 # so a wrong classification can be traced back to the number that drove it. ---
 BLUR_THRESHOLD = 60.0  # Laplacian variance on the raw (pre-upscale) reading crop
 GLARE_RATIO_THRESHOLD = 0.18  # fraction of near-blown-out pixels in that crop
-LCD_COLOR_AREA_THRESHOLD = 0.015  # fraction of the photo covered by LCD-colored pixels
+# Meter type is judged from LCD-coloured pixels INSIDE the padded reading
+# crop (not the whole photo, where walls/sky/plants are also green or blue).
+# Between the two thresholds the evidence is too weak -> "unknown".
+LCD_CROP_DIGITAL_THRESHOLD = 0.12   # >= this fraction of the crop -> digital
+LCD_CROP_MECHANICAL_THRESHOLD = 0.03  # <= this fraction -> electromechanical
 MIN_RELEVANT_DETECTIONS = 3  # OCR boxes outside the watermark band, below = "irrelevant"
 
+METER_DIGITAL = "digital"
+METER_ELECTROMECHANICAL = "electromechanical"  # same spelling as the DB / MeterType enum
+METER_UNKNOWN = "unknown"
+
+# The 9-class taxonomy. There is no label for "reflection" on an
+# electromechanical meter and none for an unknown meter type: those
+# combinations return id/label None (category is still reported).
 CLASSIFICATIONS = {
-    ("ok", "electro_mechanical"): (1, "Image OK — Electro Mechanical Meter"),
-    ("blur", "electro_mechanical"): (2, "Blur Image — Electro Mechanical Meter"),
-    ("blur", "digital"): (3, "Blur Image — Digital Meter"),
-    ("mismatch", "electro_mechanical"): (4, "Reading Mismatch — Electro Mechanical Meter"),
-    ("mismatch", "digital"): (5, "Reading Mismatch — Digital Meter"),
-    ("reflection", "digital"): (6, "Reflection — Digital Meter"),
-    ("irrelevant", "electro_mechanical"): (7, "Irrelevant Image — Electro Mechanical Meter"),
-    ("irrelevant", "digital"): (8, "Irrelevant Image — Digital Meter"),
-    ("ok", "digital"): (9, "Image OK — Digital Meter"),
+    ("ok", METER_ELECTROMECHANICAL): (1, "Image OK — Electro Mechanical Meter"),
+    ("blur", METER_ELECTROMECHANICAL): (2, "Blur Image — Electro Mechanical Meter"),
+    ("blur", METER_DIGITAL): (3, "Blur Image — Digital Meter"),
+    ("mismatch", METER_ELECTROMECHANICAL): (4, "Reading Mismatch — Electro Mechanical Meter"),
+    ("mismatch", METER_DIGITAL): (5, "Reading Mismatch — Digital Meter"),
+    ("reflection", METER_DIGITAL): (6, "Reflection — Digital Meter"),
+    ("irrelevant", METER_ELECTROMECHANICAL): (7, "Irrelevant Image — Electro Mechanical Meter"),
+    ("irrelevant", METER_DIGITAL): (8, "Irrelevant Image — Digital Meter"),
+    ("ok", METER_DIGITAL): (9, "Image OK — Digital Meter"),
 }
 
 CATEGORY_ICONS = {
@@ -95,9 +106,53 @@ def ocr_raw_to_detections(raw: list) -> list[dict]:
     return detections
 
 
-def run_ocr(reader, image_bytes: bytes) -> list[dict]:
-    image = Image.open(io.BytesIO(image_bytes)).convert("RGB")
-    raw = reader.readtext(np.array(image))
+def load_image(image_bytes: bytes) -> Image.Image:
+    """Decode bytes to RGB and apply the EXIF orientation tag.
+
+    Phone cameras usually store pixels in sensor orientation and record the
+    rotation in EXIF. Every later step (OCR boxes, crops, model input) works
+    on the transposed image, so coordinates stay consistent.
+    """
+    image = Image.open(io.BytesIO(image_bytes))
+    image = ImageOps.exif_transpose(image)
+    return image.convert("RGB")
+
+
+def downscale(image: Image.Image, max_side: int) -> tuple[Image.Image, float]:
+    """Shrink so the long side is <= max_side (0 disables). Returns (image, scale)
+    where scale = new/original (<= 1). Aspect ratio is preserved."""
+    long_side = max(image.width, image.height)
+    if not max_side or long_side <= max_side:
+        return image, 1.0
+    scale = max_side / long_side
+    resized = image.resize(
+        (max(1, round(image.width * scale)), max(1, round(image.height * scale))),
+        Image.LANCZOS,
+    )
+    return resized, scale
+
+
+def scale_detections(detections: list[dict], factor: float) -> list[dict]:
+    """Map detection coordinates by `factor` (e.g. 1/scale to go back to the
+    original resolution)."""
+    if factor == 1.0:
+        return detections
+    scaled = []
+    for d in detections:
+        item = dict(d)
+        for key in ("x0", "y0", "x1", "y1", "height"):
+            item[key] = d[key] * factor
+        scaled.append(item)
+    return scaled
+
+
+def run_ocr(reader, image) -> list[dict]:
+    """EasyOCR over an image (PIL image, numpy array, or encoded bytes)."""
+    if isinstance(image, (bytes, bytearray)):
+        image = load_image(bytes(image))
+    if isinstance(image, Image.Image):
+        image = np.array(image.convert("RGB"))
+    raw = reader.readtext(image)
     return ocr_raw_to_detections(raw)
 
 
@@ -305,20 +360,37 @@ def compute_glare_ratio(crop: Image.Image) -> float:
     return float(np.count_nonzero(gray > 245)) / gray.size
 
 
-def detect_meter_type(image: Image.Image) -> tuple[str, float]:
-    """Digital meters in this dataset show a distinctly colored (green or
-    blue-tinted) LCD/LED panel; electro-mechanical (dial/drum) meters
-    don't. This is a coarse color-area proxy, not a trained classifier —
-    it can misfire on an unusual meter design, so the area fraction is
-    surfaced in the UI for a manual sanity check.
-    """
-    hsv = cv2.cvtColor(np.array(image.convert("RGB")), cv2.COLOR_RGB2HSV)
+def lcd_color_fraction(region: Image.Image) -> float:
+    if region.width == 0 or region.height == 0:
+        return 0.0
+    hsv = cv2.cvtColor(np.array(region.convert("RGB")), cv2.COLOR_RGB2HSV)
     lower = np.array([35, 60, 40])
     upper = np.array([130, 255, 255])
     mask = cv2.inRange(hsv, lower, upper)
-    area_fraction = float(np.count_nonzero(mask)) / mask.size
-    meter_type = "digital" if area_fraction >= LCD_COLOR_AREA_THRESHOLD else "electro_mechanical"
-    return meter_type, area_fraction
+    return float(np.count_nonzero(mask)) / mask.size
+
+
+def detect_meter_type(
+    image: Image.Image,
+    reading_bbox: tuple[float, float, float, float] | None = None,
+) -> tuple[str, float]:
+    """Coarse colour heuristic, not a trained classifier.
+
+    Digital meters in this dataset show a green/blue-tinted LCD panel around
+    the digits; electromechanical drum/dial meters do not. The colour is
+    measured inside the padded READING CROP only. Without a reading region,
+    or when the colour evidence is weak, the answer is "unknown" rather than
+    a confident guess.
+    """
+    if reading_bbox is None:
+        return METER_UNKNOWN, 0.0
+    crop, _, _ = padded_crop(image, reading_bbox)
+    fraction = lcd_color_fraction(crop)
+    if fraction >= LCD_CROP_DIGITAL_THRESHOLD:
+        return METER_DIGITAL, fraction
+    if fraction <= LCD_CROP_MECHANICAL_THRESHOLD:
+        return METER_ELECTROMECHANICAL, fraction
+    return METER_UNKNOWN, fraction
 
 
 def find_serial_number(detections: list[dict], image_height: int, reading_boxes: list[dict]) -> dict | None:
@@ -411,6 +483,7 @@ def classify_image(
     relevant_detection_count: int,
     coarse: dict | None,
     agrees: bool,
+    blur_threshold: float = BLUR_THRESHOLD,
 ) -> dict:
     reasons = []
 
@@ -420,15 +493,15 @@ def classify_image(
             "watermark band — this doesn't look like a meter nameplate photo."
         )
         category = "irrelevant"
-    elif meter_type == "digital" and glare_ratio >= GLARE_RATIO_THRESHOLD:
+    elif meter_type != METER_ELECTROMECHANICAL and glare_ratio >= GLARE_RATIO_THRESHOLD:
         reasons.append(
             f"{glare_ratio:.0%} of the display region is blown-out white — "
             "looks like glare/reflection off the display glass."
         )
         category = "reflection"
-    elif blur_score < BLUR_THRESHOLD:
+    elif blur_score < blur_threshold:
         reasons.append(
-            f"Sharpness score {blur_score:.0f} is below the {BLUR_THRESHOLD:.0f} "
+            f"Sharpness score {blur_score:.0f} is below the {blur_threshold:.0f} "
             "threshold — the display region looks blurred."
         )
         category = "blur"
@@ -445,7 +518,11 @@ def classify_image(
         reasons.append("Reading extracted with good agreement; no blur or glare detected.")
         category = "ok"
 
-    number, label = CLASSIFICATIONS[(category, meter_type)]
+    number, label = CLASSIFICATIONS.get((category, meter_type), (None, None))
+    if label is None:
+        reasons.append(
+            f"No taxonomy label for category '{category}' with meter type '{meter_type}'."
+        )
     return {"id": number, "label": label, "category": category, "reasons": reasons}
 
 

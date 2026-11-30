@@ -28,6 +28,7 @@ def unauthorized(
             status_code=status.HTTP_401_UNAUTHORIZED,
             message=message,
         ).model_dump(mode="json"),
+        headers={"WWW-Authenticate": "Bearer"},
     )
 
 
@@ -93,6 +94,44 @@ def internal_server_error(
         status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
         detail=ErrorResponse(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            message=message,
+        ).model_dump(mode="json"),
+    )
+
+def payload_too_large(
+    message: str,
+) -> HTTPException:
+
+    return HTTPException(
+        status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+        detail=ErrorResponse(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            message=message,
+        ).model_dump(mode="json"),
+    )
+
+
+def unsupported_media_type(
+    message: str,
+) -> HTTPException:
+
+    return HTTPException(
+        status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+        detail=ErrorResponse(
+            status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+            message=message,
+        ).model_dump(mode="json"),
+    )
+
+
+def service_unavailable(
+    message: str,
+) -> HTTPException:
+
+    return HTTPException(
+        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        detail=ErrorResponse(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             message=message,
         ).model_dump(mode="json"),
     )

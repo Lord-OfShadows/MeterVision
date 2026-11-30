@@ -3,7 +3,7 @@ from fastapi import APIRouter, Depends
 from supabase import Client
 
 from app.core.deps import get_supabase
-from app.core.security import get_current_user
+from app.core.security import require_admin_or_lcr
 
 from app.models.dashboard import (
     DashboardFilter,
@@ -38,7 +38,7 @@ def get_dashboard_service(
 )
 def get_dashboard(
     filters: DashboardFilter = Depends(),
-    current_user: dict = Depends(get_current_user),
+    current_user: dict = Depends(require_admin_or_lcr),
     service: DashboardService = Depends(
         get_dashboard_service
     ),
