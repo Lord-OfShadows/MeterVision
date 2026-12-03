@@ -5,6 +5,7 @@ from uuid import UUID
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.models.enums import SyncStatus
+from app.models.ai_feedback import AIFeedback, drop_invalid_feedback
 from app.models.reading import MAX_READING, _check_captured_at, _Coordinates
 
 
@@ -20,8 +21,12 @@ class OfflineReading(_Coordinates):
     # Informational only (path on the device); the photo is uploaded via
     # POST /images/upload after the reading is accepted.
     image_path: Optional[str] = None
+    # Optional AI-suggestion feedback (migration 017); older app builds omit it.
+    # An invalid object is dropped - the reading still syncs.
+    ai_feedback: Optional[AIFeedback] = None
 
     _captured = field_validator("captured_at")(_check_captured_at)
+    _ai_feedback = field_validator("ai_feedback", mode="wrap")(drop_invalid_feedback)
 
     @model_validator(mode="after")
     def _resolve_client_id(self):

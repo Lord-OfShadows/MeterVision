@@ -92,6 +92,15 @@ class Settings(BaseSettings):
     # Load EasyOCR + digit model during startup instead of on first request.
     PRELOAD_MODELS: bool = True
 
+    # ------------------------------------------------------------------
+    # Meter-reading model (detector + digit reader, POST /api/v1/ml/read-meter)
+    # Model files and decision thresholds: models/meter_reader/model_registry.json
+    # (thresholds can be overridden with METER_READER_THRESHOLDS_JSON).
+    # ------------------------------------------------------------------
+    METER_READER_ENABLED: bool = True
+    METER_READER_PRELOAD: bool = True
+    METER_READER_DIR: str = ""          # empty = backend/models/meter_reader
+
     # Laplacian-variance sharpness threshold applied to the READING CROP.
     # Not calibrated against labelled data - see backend/docs/ML_PIPELINE.md.
     BLUR_THRESHOLD: float = Field(default=60.0, ge=0.0)

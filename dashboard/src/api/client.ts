@@ -61,6 +61,10 @@ export function extractErrorMessage(error: unknown, fallback='Request failed.') 
     }
     if (Array.isArray(detail) && detail.length && typeof detail[0]?.msg === 'string') return String(detail[0].msg)
     if (error.response?.status === 403) return 'You do not have permission to do this.'
+    if (!error.response) {
+      if (error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT') return `Backend request timed out. Check that the API is running at ${API_BASE_URL}.`
+      if (error.message === 'Network Error') return `Cannot reach the backend at ${API_BASE_URL}. Check the backend, API URL, and CORS settings.`
+    }
     if (error.message) return error.message
   }
   if (error instanceof Error && error.message) return error.message

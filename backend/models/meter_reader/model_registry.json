@@ -1,0 +1,111 @@
+{
+ "model_version": "metervision-reader-2026.11-det_r2-reader_r2",
+ "status": "experimental - not production-ready; every reading must be confirmed by the officer",
+ "detector": {
+  "name": "det_r2",
+  "architecture": "YOLOv8n, 1 class (reading_region), COCO-pretrained, fine-tuned",
+  "file": "detector_det_r2.onnx",
+  "sha256": "cffab3584475a43a7f90179b5e63cd4c44093defc1b4d72c380f692583d2884d",
+  "source_checkpoint": "Capstone_model ml/annotation_out/models/yolo/runs/det_r2/weights/best.pt",
+  "source_checkpoint_sha256": "0fd32c358034d24edd039c45d6f0fc6156464f9ff28c24342c061f3e613c577f",
+  "export": "ultralytics 8.4 ONNX opset 17, dynamic shapes, no NMS in graph",
+  "input_size": 512,
+  "preprocessing": "BGR->RGB, rectangular letterbox (long side 512, short side padded to multiple of 32, value 114), /255, NCHW float32",
+  "postprocessing": "score >= detector_min_confidence, class-agnostic NMS IoU 0.7, boxes mapped back to original pixels",
+  "parity_with_pt": "208/208 val photos: top box IoU >= 0.995, max confidence difference 1.2e-6 (scripts/check_detector_parity.py)",
+  "box_definition": "digits of the cumulative reading + 0.6 digit-pitch margin each side + 10 % height (corrected boxes, boxes_r2)"
+ },
+ "reader": {
+  "name": "reader_r2",
+  "architecture": "CRNN (5 conv blocks + 2-layer BiLSTM 96) + CTC, 0.65 M params",
+  "file": "reader_r2.pt",
+  "sha256": "63bfb3ce9d6c63a5fdb012ca50ed37207f04469e267f9374e535af598a5b12a0",
+  "input": "grey, resize to height 48 keeping aspect, right-pad to 192 with crop median, 2-98 % percentile stretch, scale to [-1, 1]",
+  "decoding": "greedy CTC over 0-9 (blank = class 0); confidence = minimum per-character max-probability (NOT calibrated)",
+  "output": "digit string of the meter value WITHOUT leading zeros; decimals and the red 1/10 drum digit are excluded by training"
+ },
+ "training_data": {
+  "labels": "automatic (round 1 label-guided synthetic 7-seg reader + agreement with CURRENT_READING1); 509 HIGH photos at training time",
+  "split": "account-level sha1 70/15/15; detector/reader trained on train (350 HIGH), selected on val (82 HIGH)",
+  "synthetic": "reader: 50 % synthetic 7-seg LCD / drum images (generator v2)",
+  "datasets": "datasets_r2 (corrected boxes), annotations_merged.jsonl as of 2026-11-26"
+ },
+ "evaluation": {
+  "note": "real photos, automatic labels; HIGH = photos the round-1 pipeline could label (easier). ALL = agreement with officer-typed CURRENT_READING1 over every photo of the split.",
+  "val": {
+   "detector_vs_corrected_boxes": {
+    "precision": 1.0,
+    "recall": 0.984,
+    "mAP50": 0.9995,
+    "mAP50_95": 0.487
+   },
+   "edge_digits_preserved": 0.974,
+   "reader_on_label_crops_exact": 0.939,
+   "reader_char_acc": 0.979,
+   "end_to_end_HIGH": 0.878,
+   "end_to_end_ALL": 0.457,
+   "end_to_end_ALL_by_display": {
+    "lit_lcd": 0.69,
+    "faint_unlit_lcd": 0.667,
+    "drum": 0.113,
+    "no_usable_display": 0.0
+   }
+  },
+  "test_repeat_eval_2": {
+   "note": "repeat evaluation; test results had been seen once before",
+   "detector_vs_corrected_boxes": {
+    "precision": 0.96,
+    "recall": 0.974,
+    "mAP50": 0.958,
+    "mAP50_95": 0.446
+   },
+   "reader_on_label_crops_exact": 0.922,
+   "end_to_end_HIGH": 0.831,
+   "end_to_end_ALL": 0.451
+  }
+ },
+ "supported_meter_types": {
+  "lit_lcd": "supported (auto_suggest possible)",
+  "unlit_lcd": "partially supported (needs_confirmation at best)",
+  "drum": "NOT supported (manual); reader is ~11 % correct end to end on drums"
+ },
+ "known_limitations": [
+  "drum counters unsupported",
+  "blurry / faint displays unreliable",
+  "a narrow leading '1' is sometimes dropped; a trailing tenths digit is sometimes appended",
+  "readings are integers (no decimal point output)",
+  "trained on 720x1280 PSPCL billing photos; other resolutions are resized to long side 1280",
+  "labels are automatic; test labels not human-verified",
+  "confidence values are NOT calibrated probabilities",
+  "display-type rule is a colour/polarity heuristic (held-out val half: drum recall 26/26, 10/61 LCDs routed to manual)"
+ ],
+ "display_type_rule": {
+  "lit_lcd_min_backlight_fraction": 0.3,
+  "drum_max_polarity": 0.52,
+  "how_chosen": "fitted on even val image_ids, checked on odd val image_ids against Claude's visual display tags (val_display_tags.csv)"
+ },
+ "thresholds": {
+  "max_pixels": 40000000,
+  "min_side_px": 200,
+  "max_side_px": 1280,
+  "detector_min_confidence": 0.25,
+  "other_display_min_confidence": 0.5,
+  "bbox_min_area_fraction": 0.002,
+  "bbox_max_area_fraction": 0.5,
+  "bbox_min_aspect": 1.2,
+  "bbox_max_aspect": 12.0,
+  "min_digits": 3,
+  "max_digits": 8,
+  "auto_min_digits": 4,
+  "auto_max_digits": 6,
+  "auto_min_detector_confidence": 0.6,
+  "auto_min_reader_confidence": 0.8,
+  "auto_min_variant_agreement": 1.0,
+  "severe_blur_max_crop_sharpness": 3.0,
+  "blur_max_crop_sharpness": 15.0,
+  "glare_min_fraction": 0.04,
+  "dark_max_brightness": 55.0,
+  "note": "rules, not calibrated probabilities. Blur gates chosen on val: display sharpness is only weakly predictive (6-15 -> ~50 % correct), so severe-blur routing is deliberately extreme and agreement/confidence/display-type carry the safety; see docs/ML_METER_READER.md",
+  "severe_blur_max_image_sharpness": 15.0
+ }
+}

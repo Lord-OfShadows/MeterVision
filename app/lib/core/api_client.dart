@@ -313,6 +313,7 @@ class ApiClient {
     required FormData formData,
     CancelToken? cancelToken,
     ProgressCallback? onSendProgress,
+    Duration? receiveTimeout,
   }) async {
     try {
       final response = await _dio.post(
@@ -323,7 +324,7 @@ class ApiClient {
         options: Options(
           contentType: 'multipart/form-data',
           sendTimeout: const Duration(minutes: 3),
-          receiveTimeout: const Duration(minutes: 1),
+          receiveTimeout: receiveTimeout ?? const Duration(minutes: 1),
         ),
       );
       return response.data;

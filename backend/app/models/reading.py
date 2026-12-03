@@ -4,6 +4,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from app.models.ai_feedback import AIFeedback, AIFeedbackResponse, drop_invalid_feedback
 from app.models.anomaly import AnomalyResponse
 from app.models.enums import ReadingStatus
 from app.models.image import ImageResponse
@@ -50,9 +51,13 @@ class ReadingCreate(_Coordinates):
     captured_at: datetime
     # Stable id generated on the device at capture time; makes retries safe.
     client_reading_id: Optional[UUID] = None
+    # Optional AI-suggestion feedback (migration 017). Metadata only: it never
+    # changes reading_value; an invalid object is dropped, never a 422.
+    ai_feedback: Optional[AIFeedback] = None
 
     _precision = field_validator("reading_value")(_check_precision)
     _captured = field_validator("captured_at")(_check_captured_at)
+    _ai_feedback = field_validator("ai_feedback", mode="wrap")(drop_invalid_feedback)
 
 
 class ReadingUpdate(_Coordinates):
@@ -112,6 +117,9 @@ class ReadingDetailResponse(BaseModel):
     anomaly: Optional[AnomalyResponse] = None
     anomalies: List[AnomalyResponse] = []
     lcr_case: Optional[LCRCaseResponse] = None
+    # AI suggestion made in the field and what the officer did with it (017).
+    # Informational; reading.reading_value is the authoritative value.
+    ai_feedback: Optional[AIFeedbackResponse] = None
 
 
 class BulkAssignment(BaseModel):

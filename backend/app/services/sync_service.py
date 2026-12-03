@@ -77,6 +77,7 @@ class SyncService:
                 longitude=item.longitude,
                 captured_at=item.captured_at,
                 client_reading_id=item.client_reading_id,
+                ai_feedback=item.ai_feedback,
             )
             reading, outcome, sync_id = self.readings.create_reading(
                 user, create, device_id=device_id, track_sync=True

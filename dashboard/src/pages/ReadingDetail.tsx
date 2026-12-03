@@ -66,6 +66,27 @@ export function ReadingDetail(){
           {o.verified_reading&&<Field k="Verified by reviewer" v={`${o.verified_reading} · ${when(o.verified_at)}`}/>}
         </dl></>:<p className="mt-4 text-sm text-slate-400">OCR has not been run for this reading yet.</p>}</Card>
 
+      <Card title="Field AI suggestion feedback">
+        {d.ai_feedback ? <>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <span className="rounded-full bg-slate-100 px-2 py-1 text-xs font-semibold">{d.ai_feedback.outcome.replace(/_/g,' ')}</span>
+            {d.ai_feedback.decision && <span className="rounded-full bg-blue-50 px-2 py-1 text-xs font-semibold text-blue-700">{d.ai_feedback.decision.replace(/_/g,' ')}</span>}
+            {d.ai_feedback.matches_officer_reading != null && <span className={`rounded-full px-2 py-1 text-xs font-semibold ${d.ai_feedback.matches_officer_reading?'bg-emerald-50 text-emerald-700':'bg-amber-50 text-amber-700'}`}>{d.ai_feedback.matches_officer_reading?'AI suggestion matched officer submission':'AI suggestion differed from officer submission'}</span>}
+          </div>
+          <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
+            <Field k="Suggested reading" v={d.ai_feedback.suggested_reading??'Not offered'}/>
+            <Field k="Display type" v={d.ai_feedback.display_type??'—'}/>
+            <Field k="Model version" v={d.ai_feedback.model_version??'—'}/>
+            <Field k="Recorded" v={when(d.ai_feedback.created_at)}/>
+            <Field k="Detector score (uncalibrated)" v={d.ai_feedback.detector_confidence??'—'}/>
+            <Field k="Reader score (uncalibrated)" v={d.ai_feedback.reader_confidence??'—'}/>
+            <Field k="Crop agreement (uncalibrated)" v={d.ai_feedback.variant_agreement??'—'}/>
+          </dl>
+          {d.ai_feedback.reasons?.length>0 && <div className="mt-3"><p className="text-xs text-slate-400">Reason codes</p><div className="mt-1 flex flex-wrap gap-1">{d.ai_feedback.reasons.map(code=><span key={code} className="rounded bg-slate-100 px-2 py-1 text-xs text-slate-600">{code}</span>)}</div></div>}
+          <p className="mt-3 text-xs text-slate-500">This is evaluation metadata only. The officer-submitted and approved reading remains authoritative.</p>
+        </> : <p className="mt-3 text-sm text-slate-400">No AI suggestion feedback was recorded for this reading. This may be an older submission or the AI was unavailable.</p>}
+      </Card>
+
       <Card title={`Anomalies${anomalies.length>1?` (${anomalies.length})`:''}`}>{anomalies.length?<ul className="mt-4 space-y-3 text-sm">{anomalies.map(a=><li key={a.id} className="rounded-lg border p-3">
         <div className="flex items-center justify-between gap-2"><span className="font-medium">{a.anomaly_type?a.anomaly_type.replace(/_/g,' '):'anomaly'}</span><span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${a.severity==='high'?'bg-rose-50 text-rose-700':a.severity==='medium'?'bg-amber-50 text-amber-700':'bg-slate-100 text-slate-600'}`}>{a.severity??'—'} · {a.status}</span></div>
         <p className="mt-1 text-slate-600">{a.reason??'—'}</p>

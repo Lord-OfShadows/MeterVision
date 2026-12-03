@@ -1,10 +1,11 @@
 import { apiClient, getAll } from './client'
 import type { LCRCase, LCRStatus } from '../types/api'
+import { normalizeLCRCase } from '../utils/apiNormalizers'
 
 export interface LCRDecisionPayload { remarks?: string; corrected_reading?: number }
 
 /** Admin sees all cases; an LCR user sees cases assigned to them plus unassigned ones. */
-export function listLCR(params: { status?: LCRStatus; mine_only?: boolean } = {}) { return getAll<LCRCase>('/lcr/', params) }
+export async function listLCR(params: { status?: LCRStatus; mine_only?: boolean } = {}) { return (await getAll<LCRCase>('/lcr/', params)).map(normalizeLCRCase) }
 export async function createLCR(payload: { reading_id: string; lcr_user_id?: string; anomaly_id?: string }) {
   const r = await apiClient.post<LCRCase>('/lcr/', payload); return r.data
 }

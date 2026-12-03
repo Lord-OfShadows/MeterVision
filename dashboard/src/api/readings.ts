@@ -1,5 +1,6 @@
 import { apiClient, getPage } from './client'
 import type { Reading, ReadingDetails, ReadingStatus } from '../types/api'
+import { normalizeImage, normalizeReading } from '../utils/apiNormalizers'
 
 export interface ReadingFilters {
   status?: ReadingStatus
@@ -13,9 +14,20 @@ export interface ReadingFilters {
 }
 
 /** Paged: returns { rows, total, page, pageSize } (total from X-Total-Count). */
-export function listReadings(filters: ReadingFilters = {}) { return getPage<Reading>('/readings/', { ...filters }) }
-export async function getReading(id: string) { const r = await apiClient.get<Reading>(`/readings/${id}`); return r.data }
-export async function getReadingDetails(id: string) { const r = await apiClient.get<ReadingDetails>(`/readings/${id}/details`); return r.data }
+export async function listReadings(filters: ReadingFilters = {}) {
+  const page = await getPage<Reading>('/readings/', { ...filters })
+  return { ...page, rows: page.rows.map(normalizeReading) }
+}
+export async function getReading(id: string) { const r = await apiClient.get<Reading>(`/readings/${id}`); return normalizeReading(r.data) }
+export async function getReadingDetails(id: string) {
+  const r = await apiClient.get<ReadingDetails>(`/readings/${id}/details`)
+  const data = r.data
+  return {
+    ...data,
+    reading: normalizeReading(data.reading),
+    image: data.image ? normalizeImage(data.image) : null,
+  }
+}
 
 /**
  * Approve (admin / LCR). corrected_reading is optional: when given, the backend

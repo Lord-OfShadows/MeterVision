@@ -91,6 +91,13 @@ class ReadingService:
         reading = self._get_reading_record(reading_id)
         if outcome == "created":
             self.run_consumption_checks(reading)
+        if request.ai_feedback is not None:
+            # Optional metadata (migration 017): separate table, never raises,
+            # never touches reading_value / units / anomalies / LCR. Also on
+            # 'duplicate' so an offline retry can attach it (first write wins).
+            from app.services.ai_feedback_service import AIFeedbackService
+
+            AIFeedbackService(self.db).record(user, reading, request.ai_feedback)
 
         sync_id = str(result["sync_id"]) if result.get("sync_id") else None
         return self._reading_to_response(reading), outcome, sync_id
@@ -151,7 +158,13 @@ class ReadingService:
             anomaly=anomalies[0] if anomalies else None,
             anomalies=anomalies,
             lcr_case=LCRService.case_to_response(case_rows.data[0]) if case_rows.data else None,
+            ai_feedback=self._ai_feedback(reading),
         )
+
+    def _ai_feedback(self, reading: dict):
+        from app.services.ai_feedback_service import AIFeedbackService
+
+        return AIFeedbackService(self.db).get_for_reading(reading)
 
     def list_readings(
         self,

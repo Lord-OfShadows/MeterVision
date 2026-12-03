@@ -1,37 +1,72 @@
-# MeterVision Dashboard - Backend Integration
+# MeterVision Admin Dashboard — Backend Integration
 
-Aligned to the hardened MeterVision FastAPI backend (version 1.1.0, migrations 001–016).
+## Run locally
 
-## Run
+1. Start the FastAPI backend on port `8000`.
+2. Create `.env` in this dashboard directory:
 
-1. Start the FastAPI backend, normally at `http://127.0.0.1:8000`.
-2. Copy `.env.example` to `.env` and set `VITE_API_BASE_URL`.
-3. `npm install`
-4. `npm run dev` (Vite serves on `http://localhost:5173`, which is the origin the backend allows by default in `CORS_ORIGINS`).
+```env
+VITE_API_BASE_URL=http://127.0.0.1:8000
+```
 
-## Who can sign in
+3. Install and run:
 
-| Role | Dashboard |
-|---|---|
-| admin | everything, including Officers & Assignments and Audit Logs |
-| lcr | readings, images, anomalies, LCR cases, consumers, notifications; sync queue read-only |
-| officer | **cannot sign in**: field officers use the mobile app |
+```bash
+npm install
+npm run dev
+```
 
-Navigation mirrors the backend authorization matrix (`backend/docs/SECURITY.md`) in `src/auth/roles.ts`. The server stays authoritative and still returns 403.
+Vite normally serves the dashboard at `http://localhost:5173`.
 
-## Backend modules used
+## Backend contract used by this dashboard
 
-`/auth`, `/dashboard`, `/readings`, `/images`, `/anomalies`, `/lcr`, `/consumers`, `/users`, `/assignments`, `/notifications`, `/sync`, `/audit-logs`.
-OCR results are shown from `/readings/{id}/details`.
+The dashboard calls the FastAPI routes below (not Supabase directly):
 
-## Changes for the hardened backend
+- `POST /auth/login`, `GET /auth/me`, refresh/logout/profile routes
+- `/dashboard`
+- `/users/`, `/users/officers`
+- `/consumers/`, `/consumers/search`
+- `/assignments/`
+- `/readings/`, `/readings/{id}`, `/readings/{id}/details`, approve/reject routes
+- `/images/`
+- `/anomalies/`
+- `/lcr/`
+- `/sync/pending`
+- `/notifications/`
+- `/audit-logs/`
+- `/health`
 
-- **Paging.** List endpoints return 20 rows by default, with the total in `X-Total-Count`. Meter Readings, Image Verification and Audit Logs page through results (`src/components/Pager.tsx`). Short lists ask for the maximum page size (100).
-- **Real error messages.** The backend's reason (for example "reading 100 is lower than the previous approved reading 12620") is shown instead of "Action failed".
-- **Corrected reading.** Approving a reading or an LCR case can include a corrected value. The backend keeps the officer's original in `original_reading_value`.
-- **LCR Revisit.** New decision that keeps the case open and sends the reading back for review. Remarks are required.
-- **Officers & Assignments** (admin). Assign or remove consumers per officer. Officers only see assigned consumers in the app.
-- **Audit Logs** (admin). Logins, submissions, approvals, rejections and LCR decisions, filterable by action and record type.
-- **Reading detail.** Shows the consumer and meter, the AI reading with match/mismatch against the officer's value, confidence, blur and glare scores, all anomalies, and the LCR case.
-- **Image Verification.** A paged gallery of uploaded photos with a quality filter, instead of lookup by image ID only.
-- Request bodies match the backend models: approve/reject send `remarks` and `corrected_reading`, and no longer send `status`.
+List APIs are expected to return JSON arrays with pagination headers (`X-Total-Count`,
+`X-Page`, `X-Page-Size`), as implemented by the dashboard's API client.
+
+## Database-schema compatibility
+
+The SQL schema supplied for the current MeterVision database uses these names:
+
+- `meter_readings.reading_status`
+- `meter_images.image_quality`, `meter_images.ai_classification`
+- `sync_queue.sync_status`
+- `lcr_cases.created_at` and `reviewed_at`
+
+Some API response models may expose friendlier names (`status`, `quality`,
+`classification`, `updated_at`). The dashboard now normalizes the known pairs
+at its API boundary, accepting either response shape. It does not query Supabase
+directly and does not replace backend serialization or authorization.
+
+## Data and authentication
+
+- Use existing seeded/authenticated accounts for login.
+- Bulk demo users with a NULL password hash are display/test data only and cannot log in.
+- Use a development Supabase branch/project for demo records.
+- Placeholder image URLs in demo SQL are not actual meter photographs and cannot validate OCR/ML.
+
+## Troubleshooting
+
+- `Network Error`: check the backend is running, the Vite `.env` URL is correct,
+  and FastAPI CORS allows `http://localhost:5173`.
+- `401`: sign in again and verify the account is active.
+- `403`: verify the signed-in role has permission for that route.
+- Empty consumer list for an officer: check active rows in `officer_assignments`.
+- Empty dashboard: verify the database migrations, seed records, API filters, and role.
+- Do not put Supabase service-role keys in this frontend. Only the FastAPI backend
+  should hold privileged database credentials.

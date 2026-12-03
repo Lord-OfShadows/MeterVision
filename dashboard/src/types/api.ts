@@ -13,7 +13,7 @@ export type AIClassification = string
 export type ValidationStatus = 'pending' | 'match' | 'mismatch' | 'inconclusive' | 'unsupported'
 
 export interface DashboardFilter { from_date?: string; to_date?: string; subdivision?: string; officer_id?: string }
-export interface DashboardResponse { summary: { total_consumers:number; total_readings:number; completed_today:number; pending_readings:number; anomalies:number; pending_lcr:number; offline_pending:number }; trends: {date:string; readings:number; anomalies:number}[] }
+export interface DashboardResponse { summary: { total_consumers:number; total_readings:number; completed_today:number; pending_readings:number; review_readings?:number; anomalies:number; pending_lcr:number; offline_pending:number; sync_failed?:number }; trends: {date:string; readings:number; anomalies:number}[] }
 
 export interface Reading {
   id:string; consumer_id:string; officer_id:string; reading_value:number; previous_reading:number|null; units_consumed:number|null; status:ReadingStatus; created_at:string
@@ -35,7 +35,22 @@ export interface OCRResult {
 }
 export interface Anomaly { id:string; reading_id:string; anomaly_type?:string|null; reason:string|null; severity:string|null; status:AnomalyStatus; detected_by?:string|null; details?:Record<string,unknown>|null; created_at:string; resolved_at?:string|null }
 export interface ConsumerSummary { id:string; consumer_number?:string; consumer_name?:string; meter_number?:string; meter_type?:MeterType; subdivision?:string|null; [key:string]:unknown }
-export interface ReadingDetails { reading:Reading; consumer?:ConsumerSummary|null; image:Image|null; ocr:OCRResult|null; anomaly:Anomaly|null; anomalies?:Anomaly[]; lcr_case?:LCRCase|null }
+
+export interface AIFeedback {
+  outcome: 'accepted'|'edited'|'rejected'|'not_offered'|'unavailable'
+  decision?: 'auto_suggest'|'needs_confirmation'|'manual'|null
+  suggested_reading?: string|null
+  display_type?: string|null
+  reasons?: string[]
+  detector_confidence?: number|null
+  reader_confidence?: number|null
+  variant_agreement?: number|null
+  model_version?: string|null
+  created_at?: string|null
+  matches_officer_reading?: boolean|null
+}
+
+export interface ReadingDetails { reading:Reading; consumer?:ConsumerSummary|null; image:Image|null; ocr:OCRResult|null; anomaly:Anomaly|null; anomalies?:Anomaly[]; lcr_case?:LCRCase|null; ai_feedback?:AIFeedback|null }
 export interface Consumer { id:string; consumer_number:string; account_number:string; consumer_name:string; address:string; phone_number?:string|null; meter_number:string; meter_type:MeterType; subdivision:string|null; feeder:string|null; cycle:string|null; previous_reading?:number|null; is_active?:boolean; archived_at?:string|null }
 export interface User { id:string; name:string; email:string; role:UserRole; phone_number?:string|null; is_active?:boolean }
 export interface LCRCase { id:string; reading_id:string; anomaly_id?:string|null; assigned_to:string|null; status:LCRStatus; remarks:string|null; corrected_reading?:number|null; reviewed_by?:string|null; reviewed_at?:string|null; created_at?:string|null; updated_at:string }

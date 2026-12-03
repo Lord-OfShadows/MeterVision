@@ -1,0 +1,17 @@
+{
+ "lcd_clear.jpg": {
+  "expected_reading": "20252"
+ },
+ "lcd_faint.jpg": {
+  "expected_reading": "13246"
+ },
+ "drum.jpg": {
+  "expected_reading": null
+ },
+ "no_display.jpg": {
+  "expected_reading": null
+ },
+ "lcd_blurry.jpg": {
+  "expected_reading": null
+ }
+}

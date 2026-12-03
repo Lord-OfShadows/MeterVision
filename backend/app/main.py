@@ -21,6 +21,7 @@ from app.routers import (
     dashboard,
     images,
     lcr,
+    ml,
     notifications,
     ocr,
     readings,
@@ -28,6 +29,7 @@ from app.routers import (
     users,
 )
 from app.services.ai_service import registry
+from app.services.meter_reader_service import meter_reader_models
 
 configure_logging(settings.LOG_LEVEL)
 logger = get_logger("app")
@@ -51,6 +53,10 @@ async def lifespan(app: FastAPI):
         # first use), so run it off the event loop. Failures are logged and
         # reported by /health; they do not prevent startup.
         await run_in_threadpool(registry.preload)
+    if settings.METER_READER_PRELOAD:
+        # Detector + digit reader for /api/v1/ml/read-meter. A failure is logged and
+        # reported by /health; the endpoint then answers 503 (never a fake reading).
+        await run_in_threadpool(meter_reader_models.preload)
 
     yield
 
@@ -73,7 +79,7 @@ app = FastAPI(
 # MIDDLEWARE
 # =========================================================
 
-UPLOAD_PATHS = {"/images/upload"}
+UPLOAD_PATHS = {"/images/upload", "/api/v1/ml/read-meter"}
 UPLOAD_OVERHEAD_BYTES = 1024 * 1024  # multipart framing + form fields
 
 
@@ -165,6 +171,7 @@ for module in (
     notifications,
     ocr,
     audit,
+    ml,
 ):
     app.include_router(module.router)
 
@@ -176,7 +183,8 @@ for module in (
 @app.get("/health")
 def health():
     status = registry.status
-    degraded = status.easyocr == "failed" or status.digit_model == "missing_or_failed"
+    degraded = (status.easyocr == "failed" or status.digit_model == "missing_or_failed"
+                or meter_reader_models.status.state == "failed")
     return {
         "status": "degraded" if degraded else "ok",
         "version": settings.APP_VERSION,
@@ -184,5 +192,6 @@ def health():
         "models": {
             "easyocr": status.easyocr,          # required for OCR
             "digit_model": status.digit_model,  # optional
+            "meter_reader": meter_reader_models.status.state,   # /api/v1/ml/read-meter
         },
     }
