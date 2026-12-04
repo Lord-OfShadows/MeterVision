@@ -22,7 +22,7 @@ class UserUpdate(BaseModel):
 class UserResponse(BaseModel):
     id: str
     name: str
-    email: EmailStr
+    email: str
     role: UserRole
     phone_number: Optional[str] = None
     is_active: bool = True

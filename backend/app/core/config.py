@@ -8,7 +8,7 @@ their own copies of these numbers, so the values cannot drift apart.
 See `backend/.env.example` for documentation of each variable.
 """
 
-from typing import List, Optional
+from typing import List, Literal, Optional
 
 from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -99,7 +99,11 @@ class Settings(BaseSettings):
     # ------------------------------------------------------------------
     METER_READER_ENABLED: bool = True
     METER_READER_PRELOAD: bool = True
-    METER_READER_DIR: str = ""          # empty = backend/models/meter_reader
+    METER_READER_DIR: str = ""          # empty = backend/models/meter_reader (madhav_model); rollback: models/meter_reader_r2
+    # Engine for the post-submit photo check (POST /ocr/process/{image_id}):
+    # "meter_reader" = the model above (EasyOCR is used only if it can't load),
+    # "legacy" = the old EasyOCR + digit-model pipeline.
+    OCR_ENGINE: Literal["meter_reader", "legacy"] = "meter_reader"
 
     # Laplacian-variance sharpness threshold applied to the READING CROP.
     # Not calibrated against labelled data - see backend/docs/ML_PIPELINE.md.

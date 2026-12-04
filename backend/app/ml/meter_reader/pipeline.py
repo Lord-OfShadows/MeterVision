@@ -1,9 +1,11 @@
 """
-MeterVision meter-reading inference pipeline (detector det_r2 + reader reader_r2).
+MeterVision meter-reading inference pipeline (detector + digit reader + optional
+photo classifier; which files are used is set in model_registry.json).
 
     from app.ml.meter_reader.pipeline import load_pipeline
     pipe = load_pipeline()                 # once per process
     result = pipe.predict_meter(image)     # bytes | PIL.Image | numpy BGR array
+    result = pipe.predict_meter(image, typed="12345")   # + verify of a typed reading
 
 or the module-level shortcut `predict_meter(image)` which uses the process-wide
 pipeline (loaded on first use).
@@ -117,12 +119,13 @@ def normalise_reading(text: str) -> str:
 
 class MeterReadingPipeline:
 
-    def __init__(self, config: PipelineConfig, detector=None, reader=None):
+    def __init__(self, config: PipelineConfig, detector=None, reader=None, classifier=None):
         self.config = config
         reg = config.registry
+        threads = int(os.environ.get("METER_READER_THREADS", "2"))
         if detector is None or reader is None:
             from app.ml.meter_reader.detector import DisplayDetector
-            from app.ml.meter_reader.reader import DigitReader
+            from app.ml.meter_reader.reader import load_reader
 
             det_path = config.model_dir / reg["detector"]["file"]
             rdr_path = config.model_dir / reg["reader"]["file"]
@@ -130,17 +133,26 @@ class MeterReadingPipeline:
             if missing:
                 raise ModelUnavailable("missing model file(s): " + ", ".join(missing))
             try:
-                threads = int(os.environ.get("METER_READER_THREADS", "2"))
                 detector = detector or DisplayDetector(det_path, imgsz=reg["detector"]["input_size"], threads=threads)
-                reader = reader or DigitReader(rdr_path, threads=threads)
+                reader = reader or load_reader(rdr_path, threads=threads)   # .pt (torch) or .onnx
             except Exception as exc:  # noqa: BLE001
                 raise ModelUnavailable(f"model load failed: {type(exc).__name__}") from exc
-        self.detector, self.reader = detector, reader
+        # optional photo classifier: a failure here only disables the retake check
+        if classifier is None and reg.get("classifier"):
+            cls_path = config.model_dir / reg["classifier"]["file"]
+            try:
+                from app.ml.meter_reader.classifier import PhotoClassifier
+                classifier = PhotoClassifier(cls_path, threads=threads)
+            except Exception:  # noqa: BLE001
+                classifier = None
+        self.detector, self.reader, self.classifier = detector, reader, classifier
         self.model_version = reg["model_version"]
         self._lock = threading.Lock()   # torch / onnxruntime sessions are used one request at a time
 
     # ------------------------------------------------------------------
-    def predict_meter(self, image: Any) -> dict:
+    def predict_meter(self, image: Any, typed: str | None = None) -> dict:
+        """typed: optional reading the officer entered. When given, the result also
+        holds `verify` = does the photo show that number (CTC score, not a probability)."""
         started = time.perf_counter()
         th = self.config.th
         warnings: list[str] = []
@@ -151,7 +163,10 @@ class MeterReadingPipeline:
             "quality": {"label": "unknown"}, "confidence": {"detector": None, "reader": None,
                                                              "variant_agreement": None, "calibrated": False},
             "detections": 0, "image": None, "model_version": self.model_version, "processing_ms": None,
+            "photo_check": None, "verify": None,
         }
+        # per-request value kept in res (not on self): requests may run concurrently
+        res["_typed"] = normalise_reading(str(typed).split(".")[0].strip()) if typed not in (None, "") else None
 
         # 1. validation / decoding
         try:
@@ -181,6 +196,11 @@ class MeterReadingPipeline:
 
         try:
             with self._lock:
+                if self.classifier is not None:
+                    try:
+                        res["_classifier"] = self.classifier.classify(img)
+                    except Exception as exc:  # noqa: BLE001
+                        warnings.append(f"classifier_error:{type(exc).__name__}")
                 return self._infer(img, scale, iq, res, warnings, started)
         except Exception as exc:  # noqa: BLE001 - model/runtime failure: never fabricate
             res.update(success=False, reading=None, decision=policy.MANUAL, reasons=["inference_failed"])
@@ -230,6 +250,12 @@ class MeterReadingPipeline:
             res.update(success=False, reading=None, decision=policy.MANUAL, reasons=["reader_failed"])
             warnings.append(f"reader_error:{type(exc).__name__}")
             return self._finish(res, started)
+        typed = res.get("_typed")
+        if typed is not None and typed.isdigit() and hasattr(self.reader, "logits"):
+            from app.ml.meter_reader.reader import verify_score
+            score = verify_score(self.reader.logits([_pil(c) for c in crops]), typed)
+            res["verify"] = {"typed": typed, "score": round(score, 4),
+                             "accepted": score >= self.config.registry.get("verify", {}).get("accept_min", 0.1)}
         texts = [normalise_reading(t) for t, _, _ in reads]
         vote, n_vote = Counter(texts).most_common(1)[0]
         agreement = n_vote / len(texts)
@@ -301,8 +327,16 @@ class MeterReadingPipeline:
             q.update(display_sharpness=cq["sharpness"], display_contrast=cq["contrast"])
         return q
 
-    @staticmethod
-    def _finish(res: dict, started: float) -> dict:
+    def _finish(self, res: dict, started: float) -> dict:
+        cls = res.pop("_classifier", None)
+        if self.classifier is not None and res.get("image") is not None:
+            from app.ml.meter_reader.classifier import photo_check
+            res["photo_check"] = photo_check(cls, res["display_detected"], self.config.registry.get("gate", {}))
+            if cls is not None:
+                res["photo_check"]["classifier"] = cls   # raw numbers: logs / ocr raw_output only, not for officers
+        typed = res.pop("_typed", None)
+        if typed is not None and res.get("verify") is None:
+            res["verify"] = {"typed": typed, "score": 0.0, "accepted": False}
         res["requires_confirmation"] = True   # never auto-submit
         res["processing_ms"] = int((time.perf_counter() - started) * 1000)
         return res

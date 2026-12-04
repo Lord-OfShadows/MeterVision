@@ -46,11 +46,15 @@ from app.models.ocr import OCRResultCreate, OCRResultResponse, OCRVerification
 from app.services.access_service import AccessService
 from app.services.ai_service import AIService, OCRUnavailable
 from app.services.audit_service import AuditService
+from app.services.meter_reader_ocr import MeterReaderOCR, nine_class
 from app.services.notification_service import NotificationService
 from app.services.review_service import ReviewService
 from app.services.storage_service import StorageError, StorageService
 from app.services.validation_rules import (
+    INCONCLUSIVE,
     MATCH,
+    UNSUPPORTED,
+    ValidationOutcome,
     check_meter_number,
     compare_with_officer,
     image_quality_finding,
@@ -80,11 +84,19 @@ def decide_ocr_status(reading: str | None, confidence: float | None, category: s
     return OCRStatus.LOW_CONFIDENCE
 
 
+def default_ocr_engine():
+    """OCR_ENGINE=meter_reader (default): new detector + reader, EasyOCR only as a
+    fallback when the model files are unavailable. OCR_ENGINE=legacy: EasyOCR."""
+    if settings.OCR_ENGINE == "meter_reader":
+        return MeterReaderOCR(fallback_factory=lambda: AIService())
+    return AIService()
+
+
 class OCRService:
 
     def __init__(self, db: Client, ai_service: AIService | None = None):
         self.db = db
-        self.ai_service = ai_service or AIService()
+        self.ai_service = ai_service or default_ocr_engine()
         self.access = AccessService(db)
         self.storage = StorageService(db)
         self.review = ReviewService(db)
@@ -123,7 +135,10 @@ class OCRService:
             raise bad_request("Stored image is empty.")
 
         try:
-            result = self.ai_service.process_image(image_bytes)
+            if getattr(self.ai_service, "supports_verify", False):
+                result = self.ai_service.process_image(image_bytes, officer_value=reading.get("reading_value"))
+            else:
+                result = self.ai_service.process_image(image_bytes)
         except OCRUnavailable:
             self._mark_processing_failed(reading, "OCR engine unavailable")
             raise service_unavailable("OCR engine is not available right now. Please retry later.")
@@ -154,6 +169,16 @@ class OCRService:
             settings.OCR_MATCH_TOLERANCE,
             unsupported_format=not result.get("model_comparable", True) and status != OCRStatus.SUCCESS,
         )
+        if result.get("verify_accepted") and validation.status in (INCONCLUSIVE, UNSUPPORTED):
+            # the photo supports the officer's exact value (CTC verify of that number);
+            # a failed verify never marks a reading wrong
+            validation = ValidationOutcome(MATCH, difference=Decimal(0),
+                                           reason="photo supports the officer's reading (verify)")
+            result["verify_upgraded"] = True
+        if result.get("engine") == "meter_reader":
+            # 9-class label, decided after the comparison with the officer's value
+            class_id, label, basis = nine_class(result, validation.status, reading.get("reading_value"))
+            result.update(classification_id=class_id, classification=label, class_basis=basis)
 
         payload = {
             "reading_id": reading_id,
@@ -409,6 +434,11 @@ class OCRService:
             "lcd_area_fraction", "crop_blur_score", "glare_ratio", "serial_number",
             "serial_confidence", "serial_source", "timestamp", "latitude", "longitude",
             "consumer_or_meter_id", "ocr_scale", "pipeline_ms",
+            # new meter reader (OCR_ENGINE=meter_reader)
+            "engine", "decision", "decision_reasons", "display_type", "detector_confidence",
+            "variant_agreement", "complete_on_wider_crop", "quality_label", "bbox", "class_basis",
+            # madhav_model: verify of the officer's value, retake advice, classifier output
+            "verify", "verify_upgraded", "photo_check", "classifier",
         )
         raw = {key: result.get(key) for key in keys}
         for key, value in raw.items():

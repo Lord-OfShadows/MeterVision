@@ -37,6 +37,16 @@ class MeterReadQuality(BaseModel):
     display_contrast: Optional[float] = None
 
 
+class MeterPhotoCheck(BaseModel):
+    """Retake advice from the photo classifier. Advice only: the app shows `message`
+    and lets the officer retake or carry on. No probabilities are exposed."""
+    retake: bool = Field(description="True when a retake is advised")
+    reasons: List[str] = Field(default_factory=list, description="no_meter | too_dark | glare | blur | display_not_found | unreadable")
+    message: Optional[str] = Field(default=None, description="short instruction for the officer (first reason)")
+    meter_type: str = Field(default="unknown", description="digital | electromechanical | no_meter | unknown (classifier)")
+    readable: Optional[bool] = None
+
+
 class MeterReadImageInfo(BaseModel):
     width: int
     height: int
@@ -59,6 +69,7 @@ class MeterReadResult(BaseModel):
     image: Optional[MeterReadImageInfo] = None
     model_version: str
     processing_ms: Optional[int] = None
+    photo_check: Optional[MeterPhotoCheck] = Field(default=None, description="null when the model set has no classifier")
 
 
 class MeterReadResponse(BaseModel):

@@ -26,7 +26,7 @@ class ApiMeterReadAiService implements MeterReadAiService {
     if (!await file.exists()) throw const ApiExceptionForPhoto('Captured photo is missing.');
 
     final form = FormData.fromMap({
-      'image': await MultipartFile.fromFile(
+      'file': await MultipartFile.fromFile(
         imagePath,
         filename: imagePath.split(Platform.pathSeparator).last,
         contentType: MediaType('image', 'jpeg'),

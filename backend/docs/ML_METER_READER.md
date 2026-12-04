@@ -3,7 +3,34 @@
 Status: **experimental**. Every suggested reading must be confirmed by the officer; the
 service never creates, submits or approves a reading.
 
-## Frozen models (`models/meter_reader/`)
+## Current models (`models/meter_reader/`, Dec 2026: madhav_model)
+| file | what |
+|---|---|
+| `detector_det_mv1.onnx` | reading-region detector; same ONNX output format as det_r2 (1, 5, anchors), NMS in the backend |
+| `reader_rdr_mv2.onnx` | same CRNN-CTC reader architecture as reader_r2, exported to ONNX (input `x`, output `logits` (B, 48, 11)) |
+| `classifier_mv.onnx` | photo classifier: meter type (digital / electromechanical / no_meter) + readable, MobileNetV3-S + 5 quality features |
+| `model_registry.json` | version, hashes, verify + retake (`gate`) settings, thresholds, val numbers, limitations |
+
+Trained by Madhav on 7,122 PSPCL photos (15 billing exports) with the same account-level split.
+On our 208 val photos (scored vs the officer-typed reading, backend pipeline): display found 97.6 %
+(det_r2: 87.5 %), auto_suggest 46 photos with 43 correct (det_r2 + reader_r2: 37 with 33), verify
+accepts the typed reading on 129/208 (107/208) and a fake reading (typed minus 50-400) on 0/191 (0/173).
+
+New in the pipeline:
+* **reader by file type**: `.onnx` -> `OnnxDigitReader` (onnxruntime), `.pt` -> torch `DigitReader`.
+* **verify** (`predict_meter(image, typed="12345")`): CTC score of the typed number vs the reader's own
+  best reading, median over the 7 crop variants; `accepted` when >= `verify.accept_min` (0.1). Used by
+  `/ocr/process`: an accepted verify turns an inconclusive check into a match (`class_basis`
+  `verified_by_photo`); a failed verify alone never marks a reading wrong.
+* **photo_check** (classifier): retake advice with a short message for the officer
+  (no_meter, too_dark, glare, blur, display_not_found, unreadable). Advice only, never a block.
+  A classifier that fails to load only switches the advice off.
+* 9 classes: classifier `no_meter` + no display -> Irrelevant Image; the classifier's meter type is
+  used when the display-type rule is unsure.
+
+**Rollback:** set `METER_READER_DIR=models/meter_reader_r2` (det_r2 + reader_r2, no classifier) and restart.
+
+## Previous models (`models/meter_reader_r2/`)
 | file | what | from |
 |---|---|---|
 | `detector_det_r2.onnx` | YOLOv8n reading-region detector, ONNX (dynamic shapes, no NMS in graph) | `Capstone_model` det_r2 `best.pt` (sha256 `0fd32c35…`) |

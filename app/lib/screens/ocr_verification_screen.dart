@@ -8,6 +8,7 @@ import '../core/router.dart';
 import '../core/theme.dart';
 import '../models/capture_result.dart';
 import '../models/meter_read_ai_result.dart';
+import '../providers/camera_provider.dart';
 import '../providers/meter_read_ai_provider.dart';
 import '../widgets/captured_image.dart';
 
@@ -26,6 +27,7 @@ class _OcrVerificationScreenState extends ConsumerState<OcrVerificationScreen> {
   bool _suggestionUsed = false;
   MeterReadAiResult? _aiResult;
   String? _aiFailure;
+  bool _retakeDismissed = false;
 
   @override
   void initState() {
@@ -103,6 +105,19 @@ class _OcrVerificationScreenState extends ConsumerState<OcrVerificationScreen> {
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(AppSpacing.md),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                if (result != null && result.retakeAdvised && !_retakeDismissed) ...[
+                  _RetakeCard(
+                    message: result.retakeMessage ?? 'The photo may be hard to read. Retake it if you can.',
+                    retakesUsed: ref.watch(retakeCountProvider(widget.capture.consumerId)),
+                    onRetake: () {
+                      ref.read(retakeCountProvider(widget.capture.consumerId).notifier).state++;
+                      ref.read(cameraControllerProvider(widget.capture.consumerId).notifier).retake();
+                      context.pop(); // back to the live camera
+                    },
+                    onKeep: () => setState(() => _retakeDismissed = true),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                ],
                 _AiStatusCard(loading: loading, result: result, failure: _aiFailure),
                 const SizedBox(height: AppSpacing.lg),
                 Text('Meter Reading', style: Theme.of(context).textTheme.titleMedium),
@@ -133,6 +148,46 @@ class _OcrVerificationScreenState extends ConsumerState<OcrVerificationScreen> {
             child: const Text('CONFIRM & CONTINUE'),
           )))),
         ],
+      ),
+    );
+  }
+}
+
+/// Retake advice from the photo check. Never blocks: "Use this photo" always works,
+/// and after [maxRetakeAdvice] retakes the card stops offering another retake.
+class _RetakeCard extends StatelessWidget {
+  final String message;
+  final int retakesUsed;
+  final VoidCallback onRetake;
+  final VoidCallback onKeep;
+  const _RetakeCard({required this.message, required this.retakesUsed, required this.onRetake, required this.onKeep});
+
+  @override
+  Widget build(BuildContext context) {
+    final canRetake = retakesUsed < maxRetakeAdvice;
+    return Card(
+      color: Colors.orange.withOpacity(.10),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            const Icon(Icons.camera_alt_outlined, color: Colors.orange),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(child: Text(message, style: const TextStyle(fontWeight: FontWeight.w600))),
+          ]),
+          if (!canRetake) ...[
+            const SizedBox(height: AppSpacing.xs),
+            const Text('Several retakes already: carry on and type the reading from the meter.'),
+          ],
+          const SizedBox(height: AppSpacing.sm),
+          Row(children: [
+            if (canRetake) ...[
+              Expanded(child: ElevatedButton.icon(onPressed: onRetake, icon: const Icon(Icons.refresh), label: const Text('RETAKE PHOTO'))),
+              const SizedBox(width: AppSpacing.sm),
+            ],
+            Expanded(child: OutlinedButton(onPressed: onKeep, child: const Text('USE THIS PHOTO'))),
+          ]),
+        ]),
       ),
     );
   }
@@ -185,6 +240,8 @@ class _AiStatusCard extends StatelessWidget {
       'possible_partial_reading': 'Possible partial reading',
       'severe_blur': 'Photo is too blurry',
       'inference_failed': 'AI inference failed',
+      'display_type_unknown': 'Display type unclear',
+      'image_too_small': 'Photo is too small',
     };
     return map[code] ?? code.replaceAll('_', ' ');
   }

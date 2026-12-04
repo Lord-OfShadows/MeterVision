@@ -25,7 +25,7 @@ def iou(a, b):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--pt", required=True)
-    ap.add_argument("--onnx", default=str(Path(__file__).resolve().parents[1] / "models/meter_reader/detector_det_r2.onnx"))
+    ap.add_argument("--onnx", default=str(Path(__file__).resolve().parents[1] / "models/meter_reader_r2/detector_det_r2.onnx"))
     ap.add_argument("--images", required=True)
     ap.add_argument("--n", type=int, default=60)
     a = ap.parse_args()

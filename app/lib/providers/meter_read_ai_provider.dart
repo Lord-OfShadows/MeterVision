@@ -15,3 +15,8 @@ final meterReadAiProvider = FutureProvider.family<MeterReadAiResult, ({String im
     accountId: args.accountId,
   );
 });
+
+/// Retakes the officer already made after retake advice, per consumer.
+/// After [maxRetakeAdvice] the advice is still shown but no longer suggests retaking.
+const maxRetakeAdvice = 3;
+final retakeCountProvider = StateProvider.family<int, String>((ref, consumerId) => 0);

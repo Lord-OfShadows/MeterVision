@@ -18,7 +18,7 @@ from app.services.meter_reader_service import meter_reader_models
 
 FIX = Path(__file__).resolve().parents[1] / "fixtures" / "meter_images"
 MODEL_DIR = Path(__file__).resolve().parents[2] / "models" / "meter_reader"
-needs_models = pytest.mark.skipif(not (MODEL_DIR / "reader_r2.pt").exists(), reason="meter_reader model files not present")
+needs_models = pytest.mark.skipif(not (MODEL_DIR / "model_registry.json").exists(), reason="meter_reader model files not present")
 URL = "/api/v1/ml/read-meter"
 
 
@@ -71,6 +71,17 @@ def test_read_meter_response_schema(client):
     assert set(res["confidence"]) >= {"detector", "reader", "variant_agreement"}
     assert res["model_version"].startswith("metervision-reader")
     assert r.headers.get("X-Request-ID") == body["request_id"]
+
+
+@needs_models
+def test_read_meter_returns_retake_advice_without_probabilities(client):
+    res = post(client, (FIX / "lcd_clear.jpg").read_bytes()).json()["result"]
+    if res["photo_check"] is None:
+        pytest.skip("model set has no classifier")
+    assert set(res["photo_check"]) == {"retake", "reasons", "message", "meter_type", "readable"}
+    assert res["photo_check"]["retake"] is False and res["photo_check"]["message"] is None
+    bad = post(client, (FIX / "no_display.jpg").read_bytes()).json()["result"]
+    assert bad["photo_check"]["retake"] is True and bad["photo_check"]["message"]
 
 
 @needs_models

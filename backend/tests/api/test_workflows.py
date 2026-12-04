@@ -65,6 +65,8 @@ def stub_ai(monkeypatch):
             return holder["result"]
 
     monkeypatch.setattr("app.services.ocr_service.AIService", StubAI)
+    # these tests exercise the OCRService rules with a stubbed legacy engine
+    monkeypatch.setattr("app.core.config.settings.OCR_ENGINE", "legacy")
     return holder
 
 

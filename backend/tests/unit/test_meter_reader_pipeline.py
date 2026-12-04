@@ -27,7 +27,7 @@ from app.ml.meter_reader.pipeline import (
 
 FIX = Path(__file__).resolve().parents[1] / "fixtures" / "meter_images"
 MODEL_DIR = Path(__file__).resolve().parents[2] / "models" / "meter_reader"
-needs_models = pytest.mark.skipif(not (MODEL_DIR / "reader_r2.pt").exists(), reason="meter_reader model files not present")
+needs_models = pytest.mark.skipif(not (MODEL_DIR / "model_registry.json").exists(), reason="meter_reader model files not present")
 
 
 def photo(name: str) -> bytes:
@@ -110,9 +110,14 @@ def test_drum_meter_requires_manual_reading(pipe):
 
 @needs_models
 def test_no_display_requires_manual_reading(pipe):
+    # an unreadable (smeared) display: det_r2 found nothing; det_mv1 finds the window but
+    # nothing may be read from it, and the photo check advises a retake
     r = pipe.predict_meter(photo("no_display.jpg"))
-    assert r["display_detected"] is False and r["reading"] is None
-    assert r["decision"] == policy.MANUAL and "no_display_detected" in r["reasons"]
+    assert r["reading"] is None and r["decision"] == policy.MANUAL
+    if r["display_detected"] is False:
+        assert "no_display_detected" in r["reasons"]
+    if pipe.classifier is not None:
+        assert r["photo_check"]["retake"] is True
     blank = pipe.predict_meter(jpeg(np.full((1280, 720, 3), 200, np.uint8)))
     assert blank["display_detected"] is False and blank["reading"] is None
 

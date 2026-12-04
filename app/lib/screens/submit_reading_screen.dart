@@ -8,6 +8,7 @@ import '../core/router.dart';
 import '../core/theme.dart';
 import '../models/capture_result.dart';
 import '../models/meter_reading_draft.dart';
+import '../models/ocr_result.dart';
 import '../providers/consumer_provider.dart';
 import '../providers/ocr_provider.dart';
 import '../providers/reading_provider.dart';
@@ -449,13 +450,8 @@ class _AiVerificationSection extends ConsumerWidget {
           context,
           icon: Icons.visibility_off_outlined,
           color: AppColors.textSecondary,
-          text: review.result?.qualityCategory != null &&
-                  review.result!.qualityCategory != 'ok'
-              ? 'The photo quality was too poor to check automatically '
-                  '(${review.result!.qualityCategory}). Your reading stands '
-                  'and will be reviewed manually.'
-              : 'The photo could not be read confidently. Your reading '
-                  'stands and will be reviewed manually.',
+          text: '${_inconclusiveReason(review.result)} Your reading stands '
+              'and will be reviewed manually.',
         );
 
       case OcrReviewStage.failed:
@@ -469,6 +465,26 @@ class _AiVerificationSection extends ConsumerWidget {
 
       case OcrReviewStage.processing:
         return const SizedBox.shrink();
+    }
+  }
+
+  /// Why the automatic check could not confirm the reading. Only blur,
+  /// reflection and irrelevant are photo-quality problems; 'mismatch' means
+  /// the digits could not be confirmed, not that the photo is bad.
+  static String _inconclusiveReason(OcrResult? result) {
+    if (result?.validationStatus == 'unsupported') {
+      return 'This meter type (mechanical drum counter) cannot be checked '
+          'automatically yet.';
+    }
+    switch (result?.qualityCategory) {
+      case 'blur':
+        return 'The display looks too blurred to check automatically.';
+      case 'reflection':
+        return 'Glare on the display stopped the automatic check.';
+      case 'irrelevant':
+        return 'No meter display was recognised in the photo.';
+      default:
+        return 'The digits could not be confirmed automatically.';
     }
   }
 

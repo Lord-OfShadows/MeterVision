@@ -61,6 +61,9 @@ export function ReadingDetail(){
           <Field k="Difference" v={o.reading_difference??'—'}/>
           <Field k="Source" v={o.reading_source?o.reading_source.replace(/_/g,' '):'—'}/>
           <Field k="Meter number check" v={o.meter_number_check??'—'}/>
+          <Field k="PSPCL class" v={o.classification??'—'}/>
+          <Field k="How it was checked" v={checkBasis(o.raw_output)}/>
+          <Field k="Photo advice" v={photoAdvice(o.raw_output)}/>
           <Field k="Model" v={o.model_version??'—'}/>
           <Field k="Processing time" v={o.processing_time_ms!=null?`${o.processing_time_ms} ms`:'—'}/>
           {o.verified_reading&&<Field k="Verified by reviewer" v={`${o.verified_reading} · ${when(o.verified_at)}`}/>}
@@ -82,7 +85,7 @@ export function ReadingDetail(){
             <Field k="Reader score (uncalibrated)" v={d.ai_feedback.reader_confidence??'—'}/>
             <Field k="Crop agreement (uncalibrated)" v={d.ai_feedback.variant_agreement??'—'}/>
           </dl>
-          {d.ai_feedback.reasons?.length>0 && <div className="mt-3"><p className="text-xs text-slate-400">Reason codes</p><div className="mt-1 flex flex-wrap gap-1">{d.ai_feedback.reasons.map(code=><span key={code} className="rounded bg-slate-100 px-2 py-1 text-xs text-slate-600">{code}</span>)}</div></div>}
+          {(d.ai_feedback.reasons?.length ?? 0)>0 && <div className="mt-3"><p className="text-xs text-slate-400">Reason codes</p><div className="mt-1 flex flex-wrap gap-1">{(d.ai_feedback.reasons ?? []).map(code=><span key={code} className="rounded bg-slate-100 px-2 py-1 text-xs text-slate-600">{code}</span>)}</div></div>}
           <p className="mt-3 text-xs text-slate-500">This is evaluation metadata only. The officer-submitted and approved reading remains authoritative.</p>
         </> : <p className="mt-3 text-sm text-slate-400">No AI suggestion feedback was recorded for this reading. This may be an older submission or the AI was unavailable.</p>}
       </Card>
@@ -95,4 +98,26 @@ export function ReadingDetail(){
       </Card>
     </div>
   </div>
+}
+
+/** ocr_results.raw_output.class_basis -> plain words for reviewers. */
+function checkBasis(raw?: Record<string, unknown> | null): string {
+  const basis = raw?.class_basis as string | undefined
+  const words: Record<string, string> = {
+    validated_match: 'AI read the same number',
+    verified_by_photo: 'photo confirms the officer\'s number',
+    validated_mismatch: 'AI read a different number',
+    exact_agreement: 'AI candidate equals the officer\'s number',
+    photo_quality: 'photo problem (blur / glare / no meter)',
+    undetermined: 'could not be judged',
+    meter_type_unknown: 'meter type unclear',
+  }
+  return basis ? (words[basis] ?? basis.replace(/_/g, ' ')) : '—'
+}
+
+/** Retake advice the photo classifier gave for this photo, if any. */
+function photoAdvice(raw?: Record<string, unknown> | null): string {
+  const pc = raw?.photo_check as { retake?: boolean; message?: string | null } | null | undefined
+  if (!pc) return '—'
+  return pc.retake ? (pc.message ?? 'retake advised') : 'photo looks fine'
 }

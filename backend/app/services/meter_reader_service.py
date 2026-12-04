@@ -111,6 +111,7 @@ class MeterReaderService:
             "decision": result["decision"], "display_detected": result["display_detected"],
             "display_type": result["display_type"], "reasons": result["reasons"][:5],
             "ms": result["processing_ms"], "model_version": result["model_version"],
+            "retake": (result.get("photo_check") or {}).get("retake"),
         })
         return MeterReadResponse(request_id=request_id_var.get(), meter_id=meter_id, account_id=account_id,
                                  result=MeterReadResult(**{k: v for k, v in result.items() if k in MeterReadResult.model_fields}))

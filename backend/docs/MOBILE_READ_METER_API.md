@@ -77,6 +77,15 @@ Other real outcomes:
   - confidence: `low_detector_confidence`, `low_reader_confidence`, `crop_variants_disagree`
   - photo quality: `blurry_display`, `glare`
 
+### `photo_check` (retake advice, Dec 2026)
+`result.photo_check` is `null` when the model set has no classifier, else:
+```json
+{"retake": true, "reasons": ["glare"], "message": "Glare on the glass. Tilt the phone slightly to avoid the reflection.",
+ "meter_type": "digital", "readable": true}
+```
+Show `message` when `retake` is true, with **Retake** and **Use this photo** buttons. Never block the
+officer: after a few retakes (the app uses 3) just show the message and carry on. No probabilities are returned.
+
 ## Errors
 All errors use the backend envelope: `{"detail": {"success": false, "status_code": …, "message": …, "errors": …, "timestamp": …}}`.
 

@@ -35,3 +35,12 @@ This package was updated from the provided source ZIP, but Flutter SDK is not in
 6. backend unavailable
 7. officer edits an AI suggestion
 8. retakes photo
+
+## Dec 2026: Madhav's models (retake advice)
+- `POST /api/v1/ml/read-meter` now sends the photo as form field **`file`** (the backend rejects `image`).
+- Decision values are `auto_suggest | needs_confirmation | manual`.
+- `result.photo_check` (`retake`, `reasons`, `message`) drives the orange **Retake** card on the
+  verification screen. Advice only: **Use this photo** always works, and after 3 retakes for the same
+  consumer the card stops offering another retake (`retakeCountProvider`, `maxRetakeAdvice`).
+- After submit, an inconclusive check no longer says "photo quality too poor (mismatch)"; the message
+  names the real reason (blur / glare / no meter / drum / digits not confirmed).
