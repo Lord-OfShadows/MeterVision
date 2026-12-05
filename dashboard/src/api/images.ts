@@ -8,4 +8,3 @@ export async function listImages(params: { quality?: ImageQuality; page?: number
   return { ...page, rows: page.rows.map(normalizeImage) }
 }
 export async function getImage(id: string) { const r = await apiClient.get<Image>(`/images/${id}`); return normalizeImage(r.data) }
-export async function deleteImage(id: string) { await apiClient.delete(`/images/${id}`) }

@@ -65,15 +65,6 @@ export const BellIcon = (props: IconProps) => (
   </svg>
 )
 
-export const BarChartIcon = (props: IconProps) => (
-  <svg {...base} {...props}>
-    <path d="M3 3v18h18" />
-    <rect x="7" y="12" width="3" height="6" />
-    <rect x="12" y="8" width="3" height="10" />
-    <rect x="17" y="5" width="3" height="13" />
-  </svg>
-)
-
 export const UserIcon = (props: IconProps) => (
   <svg {...base} {...props}>
     <circle cx="12" cy="8" r="4" />
@@ -98,59 +89,8 @@ export const LogOutIcon = (props: IconProps) => (
   </svg>
 )
 
-export const RefreshIcon = (props: IconProps) => (
-  <svg {...base} {...props}>
-    <path d="M21 12a9 9 0 01-15.5 6.5L3 16" />
-    <path d="M3 12a9 9 0 0115.5-6.5L21 8" />
-    <path d="M21 3v5h-5" />
-    <path d="M3 21v-5h5" />
-  </svg>
-)
-
-export const UploadIcon = (props: IconProps) => (
-  <svg {...base} {...props}>
-    <path d="M12 16V4" />
-    <path d="M6 10l6-6 6 6" />
-    <path d="M4 20h16" />
-  </svg>
-)
-
-export const PlusIcon = (props: IconProps) => (
-  <svg {...base} {...props}>
-    <path d="M12 5v14M5 12h14" />
-  </svg>
-)
-
-export const SearchIcon = (props: IconProps) => (
-  <svg {...base} {...props}>
-    <circle cx="11" cy="11" r="7" />
-    <path d="M21 21l-4.3-4.3" />
-  </svg>
-)
-
-export const XIcon = (props: IconProps) => (
-  <svg {...base} {...props}>
-    <path d="M18 6L6 18M6 6l12 12" />
-  </svg>
-)
-
 export const BoltIcon = (props: IconProps) => (
   <svg {...base} fill="currentColor" stroke="none" viewBox="0 0 24 24" {...props}>
     <path d="M13.5 2L4 14h6l-1 8 9.5-12h-6l1-8z" />
-  </svg>
-)
-
-export const ZapOffIcon = (props: IconProps) => (
-  <svg {...base} {...props}>
-    <path d="M12.41 6.75L13 2l-2.43 2.92" />
-    <path d="M18.57 12.91L21 10h-6l1-4" />
-    <path d="M8 8l-6 7h6l-1 8 5.94-7.11" />
-    <path d="M2 2l20 20" />
-  </svg>
-)
-
-export const ChevronRightIcon = (props: IconProps) => (
-  <svg {...base} {...props}>
-    <path d="M9 18l6-6-6-6" />
   </svg>
 )

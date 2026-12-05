@@ -18,7 +18,6 @@ export async function listReadings(filters: ReadingFilters = {}) {
   const page = await getPage<Reading>('/readings/', { ...filters })
   return { ...page, rows: page.rows.map(normalizeReading) }
 }
-export async function getReading(id: string) { const r = await apiClient.get<Reading>(`/readings/${id}`); return normalizeReading(r.data) }
 export async function getReadingDetails(id: string) {
   const r = await apiClient.get<ReadingDetails>(`/readings/${id}/details`)
   const data = r.data
@@ -43,8 +42,3 @@ export async function rejectReading(id: string, remarks?: string) {
   const r = await apiClient.post<Reading>(`/readings/${id}/reject`, { remarks: remarks || null })
   return r.data
 }
-export async function updateReading(id: string, payload: Partial<Pick<Reading, 'reading_value' | 'status'>> & { latitude?: number; longitude?: number }) {
-  const r = await apiClient.put<Reading>(`/readings/${id}`, payload); return r.data
-}
-export async function calculateUnits(id: string) { const r = await apiClient.get(`/readings/${id}/units`); return r.data }
-export async function detectAnomaly(id: string) { const r = await apiClient.get(`/readings/${id}/anomaly`); return r.data }

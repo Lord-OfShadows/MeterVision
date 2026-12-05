@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Optional
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field
 
 from app.models.enums import UserRole
 
@@ -16,13 +16,6 @@ class LoginData(BaseModel):
     refresh_token: str
     token_type: str = "bearer"
     user_id: str
-    name: str
-    email: EmailStr
-    role: UserRole
-
-
-class CurrentUser(BaseModel):
-    id: str
     name: str
     email: EmailStr
     role: UserRole
@@ -83,11 +76,3 @@ class RefreshSessionData(BaseModel):
     access_token: str
     refresh_token: str
     token_type: str = "bearer"
-
-
-class AuthBaseModel(BaseModel):
-    model_config = ConfigDict(
-        from_attributes=True,
-        populate_by_name=True,
-        extra="ignore",
-    )

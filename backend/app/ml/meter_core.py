@@ -73,15 +73,6 @@ CLASSIFICATIONS = {
     ("ok", METER_DIGITAL): (9, "Image OK — Digital Meter"),
 }
 
-CATEGORY_ICONS = {
-    "ok": ":material/check_circle:",
-    "blur": ":material/blur_on:",
-    "reflection": ":material/wb_sunny:",
-    "mismatch": ":material/rule:",
-    "irrelevant": ":material/block:",
-}
-
-
 def bbox_metrics(bbox: list[list[float]]) -> tuple[float, float, float, float]:
     xs = [p[0] for p in bbox]
     ys = [p[1] for p in bbox]
