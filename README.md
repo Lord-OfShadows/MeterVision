@@ -10,7 +10,7 @@ An AI-assisted electricity meter reading system for PSPCL (Punjab State Power Co
 - **Retake advice, not a block.** A photo classifier flags glare, blur, darkness or "no meter" and suggests a retake. After 3 retakes the app stops asking.
 - **Second check after submit.** Once the photo is uploaded, the server reads it again and compares it with the officer's value (`match`, `mismatch`, `inconclusive`, `unsupported`). Only a confident read can mark a reading as a mismatch.
 - **Anomalies route to review.** Negative consumption, consumption above 3× the recent average, a reading mismatch, a meter-number mismatch or a poor photo move the reading to `review` and open an LCR case.
-- **Humans approve.** No reading is approved by the AI. Approval, rejection, correction and revisit requests are database functions that run in one transaction and write an audit log entry.
+- **Humans approve.** No reading is approved by the AI. Approval (with an optional correction), rejection and LCR decisions are database functions that run in one transaction and write an audit log entry.
 - **Role-based access.** Three roles (`admin`, `lcr`, `officer`), checked on the server for every endpoint. Officers only see the consumers assigned to them.
 - **Feedback for the model.** The backend can record whether the officer accepted, edited or rejected each AI suggestion (`ai_feedback`), so real-world accuracy can be measured without touching the reading itself. The app doesn't send it yet.
 
