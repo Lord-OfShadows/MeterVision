@@ -3,6 +3,29 @@
 Records what the meter-reading model suggested in the field and what the officer did with it,
 so real-world model performance can be measured. **It never changes a reading.**
 
+> **Status:** the backend, the migration and the dashboard's reading detail support this. The Flutter app does not send `ai_feedback` yet.
+
+```mermaid
+sequenceDiagram
+    participant A as App
+    participant S as POST /sync/
+    participant I as mv_ingest_reading
+    participant F as mv_record_ai_feedback
+    participant D as Dashboard
+
+    A->>S: reading + optional ai_feedback
+    S->>I: store the reading (unchanged path)
+    I-->>S: created / duplicate
+    alt ai_feedback valid and caller owns the reading
+        S->>F: insert (first write wins)
+    else invalid, conflict, or table missing
+        S->>S: log and drop it
+    end
+    S-->>A: 200, reading accepted either way
+    D->>S: GET /readings/{id}/details
+    Note over D: shows ai_feedback + matches_officer_reading
+```
+
 ## Authority
 - `meter_readings.reading_value` remains the authoritative reading. After a reviewer correction,
   `original_reading_value` keeps the officer's value.
