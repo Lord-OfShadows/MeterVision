@@ -1,126 +1,119 @@
-# MeterVision Admin Dashboard
+# MeterVision dashboard
 
-A React + TypeScript admin dashboard for the PSPCL / MeterVision FastAPI backend
-(`backend_for_claude.zip`). Built directly against the backend's real, mounted
-endpoints — no mock data, no invented APIs, no invented fields.
+The web console for admins and LCR reviewers. It shows what is happening in the field, lets reviewers approve, reject or correct readings, and lets admins manage officers and their consumer assignments. Field officers use the mobile app and can't sign in here.
 
-## Stack
+## Highlights
 
-- React 18 + TypeScript
-- Vite
-- Tailwind CSS
-- React Router
-- Axios
+- **Talks only to the FastAPI backend**, never to Supabase. No service keys in the browser.
+- **Role-aware navigation.** `src/auth/roles.ts` hides the pages a role can't open. The server still checks every call and answers 403 if it isn't allowed.
+- **Server-side paging.** List endpoints return a JSON array plus `X-Total-Count`, `X-Page` and `X-Page-Size` headers; `src/api/client.ts` turns those into pages.
+- **Tolerant of response shapes.** `src/utils/apiNormalizers.ts` accepts both the database column names (`reading_status`, `image_quality`, …) and the friendlier API names (`status`, `quality`, …).
+- **No UI framework.** React 18 + TypeScript + Vite + Tailwind + React Router + axios, nothing else at runtime.
 
-## Backend URL
+## Architecture
 
-The app talks to your FastAPI backend via `VITE_API_BASE_URL`, defaulting to
-`http://127.0.0.1:8000`.
-
-```bash
-cp .env.example .env
-# edit .env if your backend runs somewhere else
+```mermaid
+flowchart LR
+    subgraph Browser
+        L["Login"] --> AC["AuthContext<br/>tokens in localStorage"]
+        AC --> PR["ProtectedRoute<br/>+ roles.ts"]
+        PR --> LAY["DashboardLayout<br/>Sidebar · Topbar"]
+        LAY --> P["Pages"]
+        P --> API["src/api/*"]
+        API --> CL["apiClient (axios)<br/>Bearer token · 20 s timeout"]
+    end
+    CL -->|"REST"| BE["FastAPI backend"]
+    CL -.->|"401"| AC
 ```
 
-## Install & run
+A 401 from any call clears the session and sends the user back to the login page. There is no automatic token refresh, so a session lasts as long as the access token (8 hours by default).
 
-```bash
-npm install
-npm run dev
+## Pages
+
+| Route | Page | Roles | Backend calls |
+|---|---|---|---|
+| `/login` | Login | — | `POST /auth/login`, `GET /health` |
+| `/` | Overview: counts, daily trend, filters by date, subdivision, officer | admin, LCR | `GET /dashboard` |
+| `/readings` | Readings list, approve / reject | admin, LCR | `GET /readings/`, `POST /readings/{id}/approve`, `…/reject` |
+| `/readings/:id` | Reading detail: photo, AI check, AI suggestion feedback, anomalies | admin, LCR | `GET /readings/{id}/details` |
+| `/images` | Meter photos | admin, LCR | `GET /images/`, `GET /images/{id}` |
+| `/sync` | Server sync queue, mark synced / failed | admin, LCR (actions: admin) | `GET /sync/pending`, `POST /sync/mark-synced/{id}`, `…/mark-failed/{id}` |
+| `/anomalies` | Anomalies, resolve | admin, LCR | `GET /anomalies/`, `PUT /anomalies/{id}` |
+| `/lcr` | LCR cases: approve (with optional corrected reading), reject, revisit | admin, LCR | `GET /lcr/`, `PUT /lcr/{id}/approve`, `…/reject`, `…/revisit` |
+| `/consumers` | Consumer list (read-only) | admin, LCR | `GET /consumers/` |
+| `/officers` | Officers and their assignments, assign consumers | admin | `GET /users/`, `GET /assignments/`, `POST /assignments/` |
+| `/audit` | Audit log | admin | `GET /audit-logs/` |
+| `/notifications` | Own notifications, mark read | admin, LCR | `GET /notifications/`, `PUT /notifications/{id}`, `PUT /notifications/read-all` |
+| `/profile` | Own profile, change password | admin, LCR | `GET /auth/me`, `PUT /auth/profile`, `PUT /auth/password` |
+
+### Reviewing a flagged reading
+
+```mermaid
+sequenceDiagram
+    actor R as LCR reviewer
+    participant D as Dashboard
+    participant API as Backend
+
+    R->>D: open LCR cases
+    D->>API: GET /lcr/
+    R->>D: open the reading
+    D->>API: GET /readings/{id}/details
+    API-->>D: reading, photo URL, AI check, anomalies, ai_feedback
+    R->>D: approve (optionally with corrected reading), reject, or revisit
+    D->>API: PUT /lcr/{id}/approve | reject | revisit
+    API-->>D: case updated, reading completed / rejected / still in review
+    Note over API: the officer is notified of the decision
 ```
 
-Then start the backend separately (from the `backend_for_claude` folder):
+## Setup
+
+Requires Node 18+ and a running backend.
 
 ```bash
-pip install -r requirements.txt
-uvicorn app.main:app --reload
+cd dashboard
+echo "VITE_API_BASE_URL=http://127.0.0.1:8000" > .env    # default if unset
+npm ci
+npm run dev                                              # http://localhost:5173
 ```
 
-Make sure the backend's `.env` has `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`,
-`SUPABASE_ANON_KEY`, and `JWT_SECRET` set, and that
-`app/core/config.py`'s `CORS_ORIGINS` includes `http://localhost:5173`
-(it does, by default).
+The backend's `CORS_ORIGINS` must include the dashboard's origin (`http://localhost:5173` is in the default list).
 
-## Implemented modules (real backend calls)
+| Script | What it does |
+|---|---|
+| `npm run dev` | Vite dev server with hot reload |
+| `npm run build` | Type-check (`tsc -b`) and build static files into `dist/` |
+| `npm run preview` | Serve the built `dist/` locally |
+| `npm run lint` | ESLint |
 
-| Page | Backend endpoint(s) | Notes |
-|---|---|---|
-| Login | `POST /auth/login` | Stores `access_token` / `refresh_token`, then calls `/auth/me` |
-| Overview | `GET /readings/` | KPIs are calculated client-side from the readings list — there is no dashboard-summary endpoint mounted |
-| Readings | `GET /readings/`, `POST /readings/create` | Table shows real, raw `meter_readings` columns; create form matches `ReadingCreate` exactly |
-| Meter Images | `POST /images/upload` | multipart upload; no gallery/list endpoint exists, so only the just-uploaded image is shown |
-| Sync Queue | `GET /sync/sync/pending`, `POST /sync/sync/mark-synced/{id}` | Both endpoints have backend bugs — see below. The UI calls them as they actually exist and surfaces the real response/error |
-| Profile | `GET /auth/me`, `PUT /auth/profile`, `PUT /auth/password` | |
+For production builds, `VITE_API_BASE_URL` is baked in at build time. See [docs/DEPLOYMENT.md](../docs/DEPLOYMENT.md#dashboard).
 
-## Not implemented (no working backend API)
-
-Anomalies, LCR Cases, Notifications, Analytics, Consumers, Officers. Each
-shows a "Backend functionality not currently available" empty state.
-`app/routers/dashboard.py`, `anomalies.py`, and `lcr.py` all exist in the zip
-but **are not included in `app/main.py`**, so none of their routes actually
-run. `anomalies.py` also imports `app.models.schemas.AnomalyCreate`, a module
-that doesn't exist in the zip at all — it would fail on import even if
-mounted. `dashboard.py` additionally queries a table named `"readings"`,
-which doesn't exist (the real table is `meter_readings`).
-
-## Known backend limitations (not fixed here, by design)
-
-1. **Sync routes are double-prefixed.** `app/routers/sync.py` sets
-   `prefix="/sync"` on its own router, and `app/main.py` adds another
-   `prefix="/sync"` when mounting it, so the live paths are
-   `/sync/sync/pending` and `/sync/sync/mark-synced/{id}`, not `/sync/pending`.
-2. **`GET /sync/sync/pending` will always return an empty list.** It filters
-   `sync_status == "PENDING"` (uppercase), but
-   `database/migrations/010_sync_queue.sql` only allows lowercase values
-   (`pending` / `success` / `failed`) — so no row can ever match.
-3. **`POST /sync/sync/mark-synced/{id}` will likely fail.** It writes
-   `sync_status = "SYNCED"`, which the same CHECK constraint rejects.
-4. **`readings` and `images` routers have no authentication check** — no
-   `get_current_user` dependency — even though the JWT infrastructure exists
-   and is used by `/auth/*`. The frontend still attaches the bearer token to
-   every request in case this changes.
-5. **`POST /readings/create` hardcodes `officer_id`** to a fixed UUID
-   server-side. It ignores whoever is logged in, and the request schema
-   doesn't even accept an officer field — so the Create Reading form doesn't
-   offer one.
-6. **`GET /readings/` returns raw table rows**, not the richer
-   `ReadingResponse` model defined in `app/models/reading.py` (that model is
-   unused). There is no join to `consumers` or `users` anywhere in the
-   backend, so readings only ever expose `consumer_id` / `officer_id` as raw
-   UUIDs — never a name.
-
-None of the above were changed in the backend; the frontend was built to
-call the real, current behavior and surface these issues honestly (empty
-states, error banners) instead of hiding them.
-
-## Project structure
+## Layout
 
 ```
 src/
-  api/        typed request functions per resource (auth, readings, images, sync)
-  components/ shared UI (sidebar, topbar, tables, badges, modal, forms, icons)
-  context/    AuthContext (session/token), ToastContext (notifications)
-  hooks/      useAuth
-  layouts/    DashboardLayout (sidebar + topbar + routed content)
-  pages/      one file per route
-  types/      TypeScript types matching the backend's actual request/response shapes
-  utils/      formatting helpers
+  api/          one file per resource (auth, readings, lcr, sync, ...) + client.ts
+  auth/         roles.ts: which role may open which page
+  components/   Sidebar, Topbar, KpiCard, Pager, Modal, StatusBadge, ...
+  context/      AuthContext (session and tokens), ToastContext
+  hooks/        useAuth
+  layouts/      DashboardLayout (sidebar + top bar + routed content)
+  pages/        one file per route
+  types/        TypeScript types for API requests and responses
+  utils/        formatting, response normalisers, profile API
 ```
 
-## Manual test checklist
+## Troubleshooting
 
-1. Start the backend, confirm `GET /health` responds.
-2. `npm run dev`, open the app, confirm it redirects to `/login`.
-3. Log in with a real user from the `users` table (password checked via
-   bcrypt against `password_hash`).
-4. Confirm the topbar shows the real name/role from `/auth/me`.
-5. Overview: confirm KPI numbers match what you'd get from
-   `GET /readings/` manually.
-6. Readings: create a reading with a real `consumer_id` UUID, confirm it
-   appears in the table after the toast.
-7. Meter Images: upload an image against that reading's ID, confirm the
-   returned URL renders.
-8. Sync Queue: confirm it loads (likely empty per known issue #2) and that
-   clicking "Mark synced" surfaces a real error if the backend rejects it.
-9. Log out, confirm you're redirected to `/login` and protected routes are
-   no longer reachable.
+| Symptom | Check |
+|---|---|
+| `Network Error` | Backend running? `VITE_API_BASE_URL` correct? Dashboard origin in the backend's `CORS_ORIGINS`? |
+| Sent back to login | The access token expired or the account was deactivated. Sign in again |
+| 403 on a page | That role isn't allowed to make the call (see [SECURITY.md](../backend/docs/SECURITY.md#authorization-matrix)) |
+| "Field officers sign in through the mobile app" | Officer accounts can't use the dashboard, by design |
+| Empty overview | Migrations applied? Any readings in the date range? |
+
+## Known limitations
+
+- Tokens are kept in `localStorage`, so an XSS bug could leak them. See [SECURITY.md](../backend/docs/SECURITY.md#dashboard-token-storage-trade-off) for the trade-off and the planned move to httpOnly cookies.
+- No automatic token refresh; reviewers sign in again after 8 hours.
+- Consumers and officers can't be created or edited here yet. Use the API (`POST /consumers/`, `POST /users/`).
