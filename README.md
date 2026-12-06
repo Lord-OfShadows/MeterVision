@@ -12,7 +12,7 @@ An AI-assisted electricity meter reading system for PSPCL (Punjab State Power Co
 - **Anomalies route to review.** Negative consumption, consumption above 3× the recent average, a reading mismatch, a meter-number mismatch or a poor photo move the reading to `review` and open an LCR case.
 - **Humans approve.** No reading is approved by the AI. Approval, rejection, correction and revisit requests are database functions that run in one transaction and write an audit log entry.
 - **Role-based access.** Three roles (`admin`, `lcr`, `officer`), checked on the server for every endpoint. Officers only see the consumers assigned to them.
-- **Feedback for the model.** The app records whether the officer accepted, edited or rejected each AI suggestion, so real-world accuracy can be measured without touching the reading itself.
+- **Feedback for the model.** The backend can record whether the officer accepted, edited or rejected each AI suggestion (`ai_feedback`), so real-world accuracy can be measured without touching the reading itself. The app doesn't send it yet.
 
 ## Architecture
 
@@ -83,7 +83,7 @@ sequenceDiagram
         A-->>O: manual entry
     end
     O->>A: confirm or type the reading
-    A->>H: save draft (reading, photo path, GPS, ai_feedback)
+    A->>H: save draft (reading, photo path, GPS)
 ```
 
 | Decision | When | What the app does |
@@ -106,7 +106,7 @@ sequenceDiagram
     participant C as POST /ocr/process/{image_id}
     participant DB as PostgreSQL
 
-    A->>S: reading + client_reading_id (+ ai_feedback)
+    A->>S: reading + client_reading_id
     S->>DB: mv_ingest_reading
     DB-->>S: created / duplicate / conflict
     S-->>A: reading_id, sync row = pending
@@ -290,6 +290,7 @@ Processing takes about 0.1 s per photo on 2 CPU cores, not counting upload. Thes
 - **No create/edit forms for consumers and officers in the dashboard yet.** The API supports them (`/consumers/`, `/users/`).
 - **One worker per container.** Each worker loads its own models (about 1 GB of RAM); scale with more containers.
 - **No bill calculation.** There are no tariff tables.
+- **The app doesn't send `ai_feedback` yet.** The backend, database and dashboard support it ([AI_FEEDBACK.md](backend/docs/AI_FEEDBACK.md)); the app still has to fill it in on submit.
 
 ## Layout
 

@@ -51,7 +51,7 @@ flowchart TD
     R -->|"photo_check.retake"| T["Orange Retake card<br/>'Use this photo' always works<br/>no more offers after 3 retakes"]
 ```
 
-Only the value in the field when the officer continues is submitted. What happened to the suggestion (accepted, edited, rejected, not offered, unavailable) goes with the reading as the optional `ai_feedback` object. Details: [ML_READING_FLUTTER_INTEGRATION.md](ML_READING_FLUTTER_INTEGRATION.md) and [backend/docs/MOBILE_READ_METER_API.md](../backend/docs/MOBILE_READ_METER_API.md).
+Only the value in the field when the officer continues is submitted. The backend also accepts an optional `ai_feedback` object that records what happened to the suggestion (accepted, edited, rejected, not offered, unavailable); the app doesn't send it yet ([AI_FEEDBACK.md](../backend/docs/AI_FEEDBACK.md)). Details: [ML_READING_FLUTTER_INTEGRATION.md](ML_READING_FLUTTER_INTEGRATION.md) and [backend/docs/MOBILE_READ_METER_API.md](../backend/docs/MOBILE_READ_METER_API.md).
 
 ## Submit and sync
 
@@ -119,3 +119,4 @@ lib/
 - Uninstalling the app deletes the Hive queue and the stored photos. Officers must sync before reinstalling.
 - Drum (mechanical) counters always need manual entry; the model can't read them.
 - No push notifications.
+- `ai_feedback` is not sent with readings yet, so the dashboard's "Field AI suggestion feedback" card stays empty for app submissions.
