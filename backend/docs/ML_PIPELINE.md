@@ -1,4 +1,19 @@
-# OCR / ML pipeline
+# Legacy OCR pipeline (EasyOCR + digit model)
+
+> **Status:** fallback. The post-submit photo check (`POST /ocr/process/{image_id}`) uses the meter-reading model by default (`OCR_ENGINE=meter_reader`, see [ML_METER_READER.md](ML_METER_READER.md)). This pipeline runs when `OCR_ENGINE=legacy`, or automatically when the meter-reading models can't load. The validation, anomaly and status rules below (`OCRService`) apply to both engines.
+
+```mermaid
+flowchart TD
+    P["Photo"] --> R["EXIF rotate"]
+    R --> W["Whole-photo EasyOCR<br/>(optionally downscaled)"]
+    W --> G["guess_reading: coarse"]
+    G --> RS["Rescan crop: digits only, CLAHE"]
+    G --> DM["Digit model on the crop<br/>(optional)"]
+    RS --> FU{"Fusion"}
+    DM --> FU
+    FU --> Q["Sharpness · glare · meter type<br/>→ 9-class label"]
+    Q --> O["OCRService<br/>status · validation · anomalies"]
+```
 
 ## Flow (`app/services/ai_service.py`)
 

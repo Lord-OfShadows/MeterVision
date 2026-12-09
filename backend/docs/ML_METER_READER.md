@@ -3,6 +3,17 @@
 Status: **experimental**. Every suggested reading must be confirmed by the officer; the
 service never creates, submits or approves a reading.
 
+The same pipeline is used in two places:
+
+```mermaid
+flowchart LR
+    APP["Officer app<br/>before submit"] -->|"POST /api/v1/ml/read-meter"| P["predict_meter()"]
+    SUB["Uploaded photo<br/>after submit"] -->|"POST /ocr/process/{image_id}<br/>(OCR_ENGINE=meter_reader)"| ADP["MeterReaderOCR adapter"]
+    ADP -->|"predict_meter(image, typed=officer value)"| P
+    P --> SUG["suggestion + photo_check<br/>(nothing stored)"]
+    ADP --> OCR["ocr_results + validation<br/>+ anomalies"]
+```
+
 ## Current models (`models/meter_reader/`, Dec 2026: madhav_model)
 | file | what |
 |---|---|
@@ -37,7 +48,7 @@ New in the pipeline:
 | `reader_r2.pt` | CRNN-CTC digit reader (0.65 M params), `state_dict` | `Capstone_model` `reader_r2.pt` |
 | `model_registry.json` | version, hashes, pre/post-processing, training data, metrics, limitations, display-type rule, **thresholds** | |
 
-The previous OCR stack (`app/ml/*`, `models/digit_reader.pt`, `/ocr/*`) is untouched.
+The previous OCR stack (`app/ml/*`, `models/digit_reader.pt`) is still there. `/ocr/process` uses it with `OCR_ENGINE=legacy`, or automatically when these models can't load (see [ML_PIPELINE.md](ML_PIPELINE.md)).
 All earlier checkpoints remain in `Capstone_model/ml/annotation_out/models/`.
 
 Why ONNX for the detector: the backend then needs `onnxruntime` only, not `ultralytics`
@@ -47,6 +58,24 @@ difference 1.2e-6**. This requires the rectangular letterbox, which is the one U
 inference uses; a square 512×512 letterbox gave only 146/208.
 
 ## Pipeline (`app/ml/meter_reader/pipeline.py`, `predict_meter(image)`)
+
+```mermaid
+flowchart TD
+    A["1. Validate + decode<br/>EXIF rotate, ≤ 40 MP, ≥ 200 px, long side → 1280"] --> B["2. Image quality<br/>sharpness · brightness · glare"]
+    B --> C["3. Detect<br/>score ≥ 0.25, NMS 0.7"]
+    C --> D{"4. Valid box?<br/>area 0.2–50 %, aspect 1.2–12"}
+    D -->|"no"| M["manual<br/>no_display_detected"]
+    D -->|"yes"| E["5. 7 crop variants"]
+    E --> F["6. Read all 7<br/>majority string + agreement"]
+    F --> G["7. Wider-crop completeness check"]
+    G --> H["8. Second display?"]
+    H --> I["9. Display type<br/>lit_lcd · unlit_lcd · drum"]
+    I --> J{"10. Policy"}
+    J --> K["auto_suggest"]
+    J --> L["needs_confirmation"]
+    J --> M2["manual"]
+```
+
 1. **Validate / decode:** Pillow `verify`, EXIF rotation, max 40 MP, min side 200 px.
    Long side is reduced to 1280 px, the training resolution; the bbox is mapped back to the uploaded image.
 2. **Image quality:** Laplacian sharpness, brightness, glare fraction.
@@ -69,6 +98,15 @@ Any exception inside inference becomes `manual` with `reading: null`
 The service then answers **503** and `/health` shows `meter_reader: failed` (status `degraded`).
 
 ## Decision policy (thresholds in `model_registry.json`, override with `METER_READER_THRESHOLDS_JSON`)
+
+```mermaid
+flowchart TD
+    S{"Display found, not a drum,<br/>not severely blurred,<br/>3–8 digits, no failure?"} -->|"no"| MAN["manual<br/>reading = null"]
+    S -->|"yes"| T{"Lit LCD, detector ≥ 0.6, reader ≥ 0.8,<br/>7/7 variants agree, complete,<br/>display sharpness ≥ 15, glare ≤ 4 %,<br/>no conflicting display, 4–6 digits?"}
+    T -->|"all yes"| AUTO["auto_suggest"]
+    T -->|"any no"| NC["needs_confirmation<br/>+ reasons"]
+```
+
 - **manual** (no reading returned) when any of these hold:
   - no display detected
   - drum counter
