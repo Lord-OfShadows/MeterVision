@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { listReadings, approveReading, rejectReading } from '../api/readings'
 import { extractErrorMessage, DEFAULT_PAGE_SIZE } from '../api/client'
@@ -34,22 +34,25 @@ export function Readings() {
   const { showToast } = useToast()
   const { user } = useAuth()
 
-  const load = async (p = page) => {
-    setLoading(true)
-    try {
-      const res = await listReadings({ ...(status ? { status } : {}), page: p, page_size: DEFAULT_PAGE_SIZE })
-      setRows(res.rows)
-      setTotal(res.total)
-    } catch (e) {
-      showToast(extractErrorMessage(e, 'Unable to load readings'), 'error')
-    } finally {
-      setLoading(false)
-    }
-  }
+  const load = useCallback(
+    async (p: number) => {
+      setLoading(true)
+      try {
+        const res = await listReadings({ ...(status ? { status } : {}), page: p, page_size: DEFAULT_PAGE_SIZE })
+        setRows(res.rows)
+        setTotal(res.total)
+      } catch (e) {
+        showToast(extractErrorMessage(e, 'Unable to load readings'), 'error')
+      } finally {
+        setLoading(false)
+      }
+    },
+    [status, showToast],
+  )
   useEffect(() => {
     setPage(1)
     load(1)
-  }, [status])
+  }, [load])
 
   const open = (r: Reading) => {
     setSelected(r)
@@ -78,7 +81,7 @@ export function Readings() {
         'success',
       )
       setSelected(null)
-      load()
+      load(page)
     } catch (e) {
       setModalError(extractErrorMessage(e, 'Action failed'))
     } finally {

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getImage, listImages } from '../api/images'
 import { extractErrorMessage } from '../api/client'
@@ -26,23 +26,26 @@ export function MeterImages() {
   const [id, setId] = useState('')
   const [image, setImage] = useState<Image | null>(null)
 
-  const load = async (p = page) => {
-    setLoading(true)
-    setError('')
-    try {
-      const r = await listImages({ quality: quality || undefined, page: p, page_size: PAGE })
-      setRows(r.rows)
-      setTotal(r.total)
-    } catch (e) {
-      setError(extractErrorMessage(e, 'Unable to load images'))
-    } finally {
-      setLoading(false)
-    }
-  }
+  const load = useCallback(
+    async (p: number) => {
+      setLoading(true)
+      setError('')
+      try {
+        const r = await listImages({ quality: quality || undefined, page: p, page_size: PAGE })
+        setRows(r.rows)
+        setTotal(r.total)
+      } catch (e) {
+        setError(extractErrorMessage(e, 'Unable to load images'))
+      } finally {
+        setLoading(false)
+      }
+    },
+    [quality],
+  )
   useEffect(() => {
     setPage(1)
     load(1)
-  }, [quality])
+  }, [load])
 
   const find = async () => {
     if (!id.trim()) return

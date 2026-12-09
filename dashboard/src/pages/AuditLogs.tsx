@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { listAuditLogs } from '../api/audit'
 import { extractErrorMessage, DEFAULT_PAGE_SIZE } from '../api/client'
 import type { AuditLog } from '../types/api'
@@ -31,27 +31,30 @@ export function AuditLogs() {
   const [open, setOpen] = useState<string | null>(null)
   const { showToast } = useToast()
 
-  const load = async (p = page) => {
-    setLoading(true)
-    try {
-      const r = await listAuditLogs({
-        action: action || undefined,
-        entity_type: entity || undefined,
-        page: p,
-        page_size: DEFAULT_PAGE_SIZE,
-      })
-      setRows(r.rows)
-      setTotal(r.total)
-    } catch (e) {
-      showToast(extractErrorMessage(e, 'Unable to load audit logs'), 'error')
-    } finally {
-      setLoading(false)
-    }
-  }
+  const load = useCallback(
+    async (p: number) => {
+      setLoading(true)
+      try {
+        const r = await listAuditLogs({
+          action: action || undefined,
+          entity_type: entity || undefined,
+          page: p,
+          page_size: DEFAULT_PAGE_SIZE,
+        })
+        setRows(r.rows)
+        setTotal(r.total)
+      } catch (e) {
+        showToast(extractErrorMessage(e, 'Unable to load audit logs'), 'error')
+      } finally {
+        setLoading(false)
+      }
+    },
+    [action, entity, showToast],
+  )
   useEffect(() => {
     setPage(1)
     load(1)
-  }, [action, entity])
+  }, [load])
 
   return (
     <div className="space-y-5">
