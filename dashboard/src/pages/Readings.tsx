@@ -5,7 +5,7 @@ import { extractErrorMessage, DEFAULT_PAGE_SIZE } from '../api/client'
 import type { Reading, ReadingStatus } from '../types/api'
 import { Spinner } from '../components/Spinner'
 import { Pager } from '../components/Pager'
-import { useToast } from '../context/ToastContext'
+import { useToast } from '../hooks/useToast'
 import { useAuth } from '../hooks/useAuth'
 import { canReview } from '../auth/roles'
 

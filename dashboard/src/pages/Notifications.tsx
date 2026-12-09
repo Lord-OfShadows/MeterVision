@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { listNotifications, markAllRead, markRead } from '../api/notifications'
 import type { Notification } from '../types/api'
 import { Spinner } from '../components/Spinner'
-import { useToast } from '../context/ToastContext'
+import { useToast } from '../hooks/useToast'
 export function Notifications() {
   const [rows, setRows] = useState<Notification[]>([])
   const [loading, setLoading] = useState(true)

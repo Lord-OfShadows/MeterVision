@@ -1,24 +1,9 @@
-import { createContext, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import * as authApi from '../api/auth'
 import { ACCESS_TOKEN_KEY, REFRESH_TOKEN_KEY, registerUnauthorizedHandler } from '../api/client'
-import type { LoginRequest, UserProfile, UserRole } from '../types/api'
+import type { LoginRequest, UserProfile } from '../types/api'
+import { AuthContext, type SessionUser } from './auth'
 import { DASHBOARD_ROLES } from '../auth/roles'
-interface SessionUser {
-  id: string
-  name: string
-  email: string
-  role: UserRole
-}
-interface Ctx {
-  user: SessionUser | null
-  profile: UserProfile | null
-  isAuthenticated: boolean
-  isLoading: boolean
-  login: (p: LoginRequest) => Promise<void>
-  logout: () => Promise<void>
-  refreshProfile: () => Promise<void>
-}
-export const AuthContext = createContext<Ctx | undefined>(undefined)
 const KEY = 'mv_session_user'
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<SessionUser | null>(() => {

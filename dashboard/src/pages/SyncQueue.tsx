@@ -3,7 +3,7 @@ import { getPendingSync, retryFailedSync, markSynced, markFailed } from '../api/
 import { extractErrorMessage } from '../api/client'
 import type { SyncQueueItem } from '../types/api'
 import { Spinner } from '../components/Spinner'
-import { useToast } from '../context/ToastContext'
+import { useToast } from '../hooks/useToast'
 import { useAuth } from '../hooks/useAuth'
 import { isAdmin } from '../auth/roles'
 

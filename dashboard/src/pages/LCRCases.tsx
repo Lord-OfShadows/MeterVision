@@ -4,7 +4,7 @@ import { listLCR, approveLCR, rejectLCR, revisitLCR } from '../api/lcr'
 import { extractErrorMessage } from '../api/client'
 import type { LCRCase } from '../types/api'
 import { Spinner } from '../components/Spinner'
-import { useToast } from '../context/ToastContext'
+import { useToast } from '../hooks/useToast'
 
 type Decision = 'approve' | 'reject' | 'revisit'
 const statusClass = (s: string) =>

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { listAnomalies, updateAnomaly } from '../api/anomalies'
 import type { Anomaly } from '../types/api'
 import { Spinner } from '../components/Spinner'
-import { useToast } from '../context/ToastContext'
+import { useToast } from '../hooks/useToast'
 export function Anomalies() {
   const [rows, setRows] = useState<Anomaly[]>([])
   const [loading, setLoading] = useState(true)

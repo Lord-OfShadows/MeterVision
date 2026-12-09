@@ -4,7 +4,7 @@ import { getDashboard } from '../api/dashboard'
 import { extractErrorMessage } from '../api/client'
 import type { DashboardResponse } from '../types/api'
 import { Spinner } from '../components/Spinner'
-import { useToast } from '../context/ToastContext'
+import { useToast } from '../hooks/useToast'
 
 const number = (n: number) => new Intl.NumberFormat('en-IN').format(n)
 

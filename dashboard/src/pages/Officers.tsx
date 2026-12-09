@@ -5,7 +5,7 @@ import { listAssignments, assignConsumers, removeAssignment } from '../api/assig
 import { extractErrorMessage } from '../api/client'
 import type { Assignment, Consumer, User } from '../types/api'
 import { Spinner } from '../components/Spinner'
-import { useToast } from '../context/ToastContext'
+import { useToast } from '../hooks/useToast'
 
 /**
  * Admin only. A field officer only sees, and can only submit readings for,

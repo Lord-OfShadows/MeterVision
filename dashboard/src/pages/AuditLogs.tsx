@@ -4,7 +4,7 @@ import { extractErrorMessage, DEFAULT_PAGE_SIZE } from '../api/client'
 import type { AuditLog } from '../types/api'
 import { Spinner } from '../components/Spinner'
 import { Pager } from '../components/Pager'
-import { useToast } from '../context/ToastContext'
+import { useToast } from '../hooks/useToast'
 
 const ACTIONS = ['', 'login', 'logout', 'create', 'update', 'approve', 'reject', 'delete', 'sync']
 const ENTITIES = [

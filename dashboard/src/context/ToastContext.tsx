@@ -1,16 +1,5 @@
-import { createContext, useCallback, useContext, useState, type ReactNode } from 'react'
-
-interface Toast {
-  id: number
-  message: string
-  variant: 'success' | 'error' | 'info'
-}
-
-interface ToastContextValue {
-  showToast: (message: string, variant?: Toast['variant']) => void
-}
-
-const ToastContext = createContext<ToastContextValue | undefined>(undefined)
+import { useCallback, useState, type ReactNode } from 'react'
+import { ToastContext, type Toast } from './toast'
 
 let nextId = 1
 
@@ -46,10 +35,4 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       </div>
     </ToastContext.Provider>
   )
-}
-
-export function useToast() {
-  const ctx = useContext(ToastContext)
-  if (!ctx) throw new Error('useToast must be used within a ToastProvider')
-  return ctx
 }
