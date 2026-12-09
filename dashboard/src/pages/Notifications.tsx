@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { listNotifications, markAllRead, markRead } from '../api/notifications'
 import type { Notification } from '../types/api'
 import { Spinner } from '../components/Spinner'
@@ -7,7 +7,7 @@ export function Notifications() {
   const [rows, setRows] = useState<Notification[]>([])
   const [loading, setLoading] = useState(true)
   const { showToast } = useToast()
-  const load = async () => {
+  const load = useCallback(async () => {
     setLoading(true)
     try {
       setRows(await listNotifications())
@@ -16,10 +16,10 @@ export function Notifications() {
     } finally {
       setLoading(false)
     }
-  }
+  }, [showToast])
   useEffect(() => {
     load()
-  }, [])
+  }, [load])
   const read = async (id: string) => {
     try {
       await markRead(id, true)

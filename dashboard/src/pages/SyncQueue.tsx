@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { getPendingSync, retryFailedSync, markSynced, markFailed } from '../api/sync'
 import { extractErrorMessage } from '../api/client'
 import type { SyncQueueItem } from '../types/api'
@@ -13,7 +13,7 @@ export function SyncQueue() {
   const { showToast } = useToast()
   const { user } = useAuth()
   const admin = isAdmin(user?.role)
-  const load = async () => {
+  const load = useCallback(async () => {
     setLoading(true)
     try {
       setRows(await getPendingSync())
@@ -22,10 +22,10 @@ export function SyncQueue() {
     } finally {
       setLoading(false)
     }
-  }
+  }, [showToast])
   useEffect(() => {
     load()
-  }, [])
+  }, [load])
   const action = async (fn: () => Promise<unknown>, msg: string) => {
     try {
       await fn()

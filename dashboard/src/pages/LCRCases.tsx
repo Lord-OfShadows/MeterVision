@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { listLCR, approveLCR, rejectLCR, revisitLCR } from '../api/lcr'
 import { extractErrorMessage } from '../api/client'
@@ -27,7 +27,7 @@ export function LCRCases() {
   const [modalError, setModalError] = useState('')
   const { showToast } = useToast()
 
-  const load = async () => {
+  const load = useCallback(async () => {
     setLoading(true)
     try {
       setRows(await listLCR())
@@ -36,10 +36,10 @@ export function LCRCases() {
     } finally {
       setLoading(false)
     }
-  }
+  }, [showToast])
   useEffect(() => {
     load()
-  }, [])
+  }, [load])
 
   const decide = async (d: Decision) => {
     if (!selected) return

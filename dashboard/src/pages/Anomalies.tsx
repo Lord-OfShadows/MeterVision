@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { listAnomalies, updateAnomaly } from '../api/anomalies'
 import type { Anomaly } from '../types/api'
 import { Spinner } from '../components/Spinner'
@@ -7,7 +7,7 @@ export function Anomalies() {
   const [rows, setRows] = useState<Anomaly[]>([])
   const [loading, setLoading] = useState(true)
   const { showToast } = useToast()
-  const load = async () => {
+  const load = useCallback(async () => {
     setLoading(true)
     try {
       setRows(await listAnomalies())
@@ -16,10 +16,10 @@ export function Anomalies() {
     } finally {
       setLoading(false)
     }
-  }
+  }, [showToast])
   useEffect(() => {
     load()
-  }, [])
+  }, [load])
   const resolve = async (id: string) => {
     try {
       await updateAnomaly(id, { status: 'resolved' })

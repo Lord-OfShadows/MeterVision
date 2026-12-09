@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { listUsers } from '../api/users'
 import { listConsumers } from '../api/consumers'
 import { listAssignments, assignConsumers, removeAssignment } from '../api/assignments'
@@ -21,26 +21,25 @@ export function Officers() {
   const [busy, setBusy] = useState(false)
   const { showToast } = useToast()
 
-  const loadAll = async () => {
+  const loadAll = useCallback(async () => {
     setLoading(true)
     try {
       const [u, c, a] = await Promise.all([listUsers(), listConsumers(), listAssignments()])
       setUsers(u)
       setConsumers(c)
       setAssignments(a.rows)
-      if (!officerId) {
-        const first = u.find((x) => x.role === 'officer')
-        if (first) setOfficerId(first.id)
-      }
+      // Pick the first officer only when none is selected yet.
+      const first = u.find((x) => x.role === 'officer')
+      if (first) setOfficerId((current) => current || first.id)
     } catch (e) {
       showToast(extractErrorMessage(e, 'Unable to load officers'), 'error')
     } finally {
       setLoading(false)
     }
-  }
+  }, [showToast])
   useEffect(() => {
     loadAll()
-  }, [])
+  }, [loadAll])
 
   const officers = users.filter((u) => u.role === 'officer')
   const consumerById = useMemo(() => new Map(consumers.map((c) => [c.id, c])), [consumers])
