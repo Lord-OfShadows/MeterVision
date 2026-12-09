@@ -1,7 +1,7 @@
 import { apiClient } from './client'
 
 export interface BackendHealth {
-  status: 'ok'|'degraded'|string
+  status: 'ok' | 'degraded' | string
   version?: string
   environment?: string
   models?: { easyocr?: string; digit_model?: string; meter_reader?: string }

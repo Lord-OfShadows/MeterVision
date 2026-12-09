@@ -7,4 +7,7 @@ export async function listImages(params: { quality?: ImageQuality; page?: number
   const page = await getPage<Image>('/images/', { ...params })
   return { ...page, rows: page.rows.map(normalizeImage) }
 }
-export async function getImage(id: string) { const r = await apiClient.get<Image>(`/images/${id}`); return normalizeImage(r.data) }
+export async function getImage(id: string) {
+  const r = await apiClient.get<Image>(`/images/${id}`)
+  return normalizeImage(r.data)
+}

@@ -14,11 +14,13 @@ apiClient.interceptors.request.use((config) => {
 })
 
 let onUnauthorized: (() => void) | null = null
-export function registerUnauthorizedHandler(handler: () => void) { onUnauthorized = handler }
+export function registerUnauthorizedHandler(handler: () => void) {
+  onUnauthorized = handler
+}
 
 apiClient.interceptors.response.use(
   (response) => response,
-  (error: AxiosError<ErrorResponseBody | {detail?:unknown}>) => {
+  (error: AxiosError<ErrorResponseBody | { detail?: unknown }>) => {
     if (error.response?.status === 401) onUnauthorized?.()
     return Promise.reject(error)
   },
@@ -29,7 +31,12 @@ apiClient.interceptors.response.use(
  * X-Total-Count / X-Page / X-Page-Size headers (backend app/core/pagination.py).
  * Without page params the backend returns only the first 20 rows.
  */
-export interface Page<T> { rows: T[]; total: number; page: number; pageSize: number }
+export interface Page<T> {
+  rows: T[]
+  total: number
+  page: number
+  pageSize: number
+}
 
 export const DEFAULT_PAGE_SIZE = 20
 export const MAX_PAGE_SIZE = 100
@@ -51,19 +58,21 @@ export async function getAll<T>(url: string, params: Record<string, unknown> = {
   return (await getPage<T>(url, { page_size: MAX_PAGE_SIZE, ...params })).rows
 }
 
-export function extractErrorMessage(error: unknown, fallback='Request failed.') {
+export function extractErrorMessage(error: unknown, fallback = 'Request failed.') {
   if (axios.isAxiosError(error)) {
-    const detail = (error.response?.data as {detail?:unknown}|undefined)?.detail
+    const detail = (error.response?.data as { detail?: unknown } | undefined)?.detail
     if (typeof detail === 'string') return detail
     if (detail && typeof detail === 'object' && 'message' in detail) {
-      const msg=(detail as {message?:unknown}).message
-      if (typeof msg==='string') return msg
+      const msg = (detail as { message?: unknown }).message
+      if (typeof msg === 'string') return msg
     }
     if (Array.isArray(detail) && detail.length && typeof detail[0]?.msg === 'string') return String(detail[0].msg)
     if (error.response?.status === 403) return 'You do not have permission to do this.'
     if (!error.response) {
-      if (error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT') return `Backend request timed out. Check that the API is running at ${API_BASE_URL}.`
-      if (error.message === 'Network Error') return `Cannot reach the backend at ${API_BASE_URL}. Check the backend, API URL, and CORS settings.`
+      if (error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT')
+        return `Backend request timed out. Check that the API is running at ${API_BASE_URL}.`
+      if (error.message === 'Network Error')
+        return `Cannot reach the backend at ${API_BASE_URL}. Check the backend, API URL, and CORS settings.`
     }
     if (error.message) return error.message
   }

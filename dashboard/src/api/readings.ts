@@ -35,7 +35,10 @@ export async function getReadingDetails(id: string) {
  * refused with 409 and a message explaining why.
  */
 export async function approveReading(id: string, remarks?: string, corrected_reading?: number) {
-  const r = await apiClient.post<Reading>(`/readings/${id}/approve`, { remarks: remarks || null, corrected_reading: corrected_reading ?? null })
+  const r = await apiClient.post<Reading>(`/readings/${id}/approve`, {
+    remarks: remarks || null,
+    corrected_reading: corrected_reading ?? null,
+  })
   return r.data
 }
 export async function rejectReading(id: string, remarks?: string) {

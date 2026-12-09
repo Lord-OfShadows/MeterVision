@@ -1,7 +1,7 @@
 import type { Anomaly, Image, LCRCase, Reading, SyncQueueItem } from '../types/api'
 
 type Row = Record<string, unknown>
-const asRow = (value: unknown): Row => value && typeof value === 'object' ? value as Row : {}
+const asRow = (value: unknown): Row => (value && typeof value === 'object' ? (value as Row) : {})
 
 export function normalizeReading(value: unknown): Reading {
   const row = asRow(value)
@@ -26,5 +26,9 @@ export function normalizeLCRCase(value: unknown): LCRCase {
 }
 export function normalizeAnomaly(value: unknown): Anomaly {
   const row = asRow(value)
-  return { ...row, reason: (row.reason ?? null) as string | null, status: (row.status ?? 'pending') as Anomaly['status'] } as Anomaly
+  return {
+    ...row,
+    reason: (row.reason ?? null) as string | null,
+    status: (row.status ?? 'pending') as Anomaly['status'],
+  } as Anomaly
 }

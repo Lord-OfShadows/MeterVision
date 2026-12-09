@@ -13,4 +13,6 @@ export interface AuditFilters {
 }
 
 /** Admin only. Written by the backend for logins, submissions, approvals, rejections, LCR decisions, etc. */
-export function listAuditLogs(filters: AuditFilters = {}) { return getPage<AuditLog>('/audit-logs/', { ...filters }) }
+export function listAuditLogs(filters: AuditFilters = {}) {
+  return getPage<AuditLog>('/audit-logs/', { ...filters })
+}
