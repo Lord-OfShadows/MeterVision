@@ -1,4 +1,4 @@
-import { createContext, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import * as authApi from '../api/auth'
 import { ACCESS_TOKEN_KEY, REFRESH_TOKEN_KEY, registerUnauthorizedHandler } from '../api/client'
 import type { LoginRequest, UserProfile, UserRole } from '../types/api'
@@ -45,10 +45,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setProfile(await authApi.getProfile())
     } catch {}
   }, [])
+  // Restore the profile once, for the session that was stored when the app loaded.
+  // Later logins load the profile themselves, so this must not re-run when `user` changes.
+  const restoredUser = useRef(user)
   useEffect(() => {
-    if (localStorage.getItem(ACCESS_TOKEN_KEY) && user) refreshProfile().finally(() => setLoading(false))
+    if (localStorage.getItem(ACCESS_TOKEN_KEY) && restoredUser.current)
+      refreshProfile().finally(() => setLoading(false))
     else setLoading(false)
-  }, [])
+  }, [refreshProfile])
   const login = useCallback(
     async (p: LoginRequest) => {
       const d = await authApi.login(p)
