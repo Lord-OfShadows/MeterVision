@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getDashboard } from '../api/dashboard'
 import { extractErrorMessage } from '../api/client'
@@ -8,31 +8,37 @@ import { useToast } from '../hooks/useToast'
 
 const number = (n: number) => new Intl.NumberFormat('en-IN').format(n)
 
+const EMPTY_FILTERS = { from_date: '', to_date: '', subdivision: '', officer_id: '' }
+type Filters = typeof EMPTY_FILTERS
+
 export function Overview() {
   const [data, setData] = useState<DashboardResponse | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [filters, setFilters] = useState({ from_date: '', to_date: '', subdivision: '', officer_id: '' })
+  const [filters, setFilters] = useState(EMPTY_FILTERS)
   const { showToast } = useToast()
 
-  const load = async () => {
-    setLoading(true)
-    setError('')
-    try {
-      const cleanFilters = Object.fromEntries(Object.entries(filters).filter(([, value]) => value.trim()))
-      setData(await getDashboard(cleanFilters))
-    } catch (e) {
-      const message = extractErrorMessage(e, 'Unable to load dashboard')
-      setError(message)
-      showToast(message, 'error')
-    } finally {
-      setLoading(false)
-    }
-  }
+  const load = useCallback(
+    async (f: Filters) => {
+      setLoading(true)
+      setError('')
+      try {
+        const cleanFilters = Object.fromEntries(Object.entries(f).filter(([, value]) => value.trim()))
+        setData(await getDashboard(cleanFilters))
+      } catch (e) {
+        const message = extractErrorMessage(e, 'Unable to load dashboard')
+        setError(message)
+        showToast(message, 'error')
+      } finally {
+        setLoading(false)
+      }
+    },
+    [showToast],
+  )
 
   useEffect(() => {
-    void load()
-  }, [])
+    void load(EMPTY_FILTERS)
+  }, [load])
 
   if (loading && !data)
     return (
@@ -79,7 +85,7 @@ export function Overview() {
             className="rounded-lg border px-3 py-2 text-sm"
           />
           <button
-            onClick={() => void load()}
+            onClick={() => void load(filters)}
             disabled={loading}
             className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-60"
           >
@@ -92,7 +98,7 @@ export function Overview() {
           <p className="font-semibold">Dashboard data could not be loaded.</p>
           <p className="mt-1">{error}</p>
           <button
-            onClick={() => void load()}
+            onClick={() => void load(filters)}
             className="mt-3 rounded-lg border border-rose-300 px-3 py-1.5 font-semibold"
           >
             Retry
