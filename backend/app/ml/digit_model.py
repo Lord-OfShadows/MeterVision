@@ -35,9 +35,6 @@ MAX_DIGITS = 6
 IMG_WIDTH = 192
 IMG_HEIGHT = 64
 
-# Default; the backend passes settings.DIGIT_MODEL_MIN_CONFIDENCE.
-MIN_DIGIT_CONFIDENCE = 0.55
-
 logger = logging.getLogger(__name__)
 
 

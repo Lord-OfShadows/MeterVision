@@ -130,14 +130,6 @@ def decode_token(token: str, expected_type: str) -> dict:
     return payload
 
 
-def verify_token(token: str):
-    """Backward-compatible helper: returns the access-token payload or None."""
-    try:
-        return decode_token(token, ACCESS_TOKEN_TYPE)
-    except Exception:  # noqa: BLE001 - callers expect None for any invalid token
-        return None
-
-
 # ======================================================================
 # Current user
 # ======================================================================

@@ -134,57 +134,6 @@ class SyncStatus(str, Enum):
 
 
 # ==========================================================
-# OCR SOURCE
-# ==========================================================
-
-class OCRSource(str, Enum):
-    LOCAL = "local"
-    SERVER = "server"
-
-
-# ==========================================================
-# AUDIT ACTION
-# ==========================================================
-
-class AuditAction(str, Enum):
-    LOGIN = "login"
-    LOGOUT = "logout"
-    CREATE = "create"
-    UPDATE = "update"
-    DELETE = "delete"
-    APPROVE = "approve"
-    REJECT = "reject"
-    SYNC = "sync"
-
-
-# ==========================================================
-# DEVICE TYPE
-# ==========================================================
-
-class DeviceType(str, Enum):
-    MOBILE = "mobile"
-    DASHBOARD = "dashboard"
-
-
-# ==========================================================
-# NETWORK STATUS
-# ==========================================================
-
-class NetworkStatus(str, Enum):
-    ONLINE = "online"
-    OFFLINE = "offline"
-
-
-# ==========================================================
-# SORT ORDER
-# ==========================================================
-
-class SortOrder(str, Enum):
-    ASC = "asc"
-    DESC = "desc"
-
-
-# ==========================================================
 # NOTIFICATION TYPE
 # ==========================================================
 
